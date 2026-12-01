@@ -149,7 +149,7 @@ contract EtherPhunksMarketV3_1 is
         emit PhunkOffered(phunkId, minSalePriceInWei, address(0x0));
     }
 
-    function phunkNoLongerForSale(bytes32 phunkId) external {
+    function phunkNoLongerForSale(bytes32 phunkId) external virtual {
         if (userEthscriptionDefinitelyNotStored(msg.sender, phunkId)) {
             revert EthscriptionNotDeposited();
         }
@@ -199,7 +199,7 @@ contract EtherPhunksMarketV3_1 is
     function batchBuyPhunk(
         bytes32[] calldata phunkIds,
         uint[] calldata minSalePricesInWei
-    ) external payable whenNotPaused nonReentrant {
+    ) external payable virtual whenNotPaused nonReentrant {
         require(phunkIds.length == minSalePricesInWei.length, "Lengths mismatch");
 
         uint totalSalePrice = 0;
@@ -227,7 +227,7 @@ contract EtherPhunksMarketV3_1 is
         pendingWithdrawals[msg.sender] = 0;
     }
 
-    function withdrawPhunk(bytes32 phunkId) public {
+    function withdrawPhunk(bytes32 phunkId) public virtual {
         if (userEthscriptionDefinitelyNotStored(msg.sender, phunkId)) {
             revert EthscriptionNotDeposited();
         }
