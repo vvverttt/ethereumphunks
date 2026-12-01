@@ -529,5 +529,4 @@ export const UI_ZH: Record<string, string> = {
   buySafeSeller: "卖家",
   buySafeCreator: "创作者",
   buySafeMarket: "托管方",
-  buySafeWarn: "请只从这里显示的卖家处购买。任何要求你直接付款给他们，或让你在 Etherscan 上从其他地址购买此物品的人，都是骗子。",
 };

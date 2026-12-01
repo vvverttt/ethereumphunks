@@ -529,5 +529,4 @@ export const UI_ES: Record<string, string> = {
   buySafeSeller: "Vendedor",
   buySafeCreator: "Creador",
   buySafeMarket: "En custodia de",
-  buySafeWarn: "Compra solo al vendedor que aparece aquí. Cualquiera que te pida pagarle directamente por este artículo, o comprarlo en Etherscan desde otra dirección, te está estafando.",
 };

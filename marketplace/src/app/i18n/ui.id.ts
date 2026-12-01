@@ -523,5 +523,4 @@ export const UI_ID: Record<string, string> = {
   buySafeSeller: "Penjual",
   buySafeCreator: "Pembuat",
   buySafeMarket: "Disimpan oleh",
-  buySafeWarn: "Hanya beli dari penjual yang ditampilkan di sini. Siapa pun yang meminta kamu membayar langsung untuk item ini, atau membelinya di Etherscan dari alamat lain, sedang menipumu.",
 };

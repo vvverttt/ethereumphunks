@@ -109,9 +109,7 @@
                 }
               </div>
 
-              <!-- Buy-safely notice (escrowed Ethscription listings). The escrow can't tell a real
-                   deposit from a fake one (ESIP-2), so a scammer can list an item they don't own and
-                   ask a buyer to pay them directly. Show the real hash + seller to check against. -->
+              <!-- Details (escrowed Ethscription listings): hash, seller, creator, holder. -->
               @if (phunk.isEscrowed && phunk.listing && !(phunk.slug && erc721cContracts[phunk.slug])) {
                 <div class="buy-safely">
                   <div class="buy-safely-title">{{ t('buySafeTitle') }}</div>
@@ -127,7 +125,6 @@
                     <dt>{{ t('buySafeMarket') }}</dt>
                     <dd><a [href]="explorerUrl + '/address/' + phunk.owner" [title]="phunk.owner" target="_blank" rel="noopener noreferrer"><app-address [address]="phunk.owner" /></a></dd>
                   </dl>
-                  <p class="buy-safely-note">{{ t('buySafeWarn') }}</p>
                 </div>
               }
 
