@@ -109,21 +109,25 @@
                 }
               </div>
 
-              <!-- Details (escrowed Ethscription listings): hash, seller, creator, holder. -->
-              @if (phunk.isEscrowed && phunk.listing && !(phunk.slug && erc721cContracts[phunk.slug])) {
+              <!-- Details (every Ethscription item): hash, seller when escrowed, creator, holder. -->
+              @if (phunk.hashId && !(phunk.slug && erc721cContracts[phunk.slug])) {
                 <div class="buy-safely">
                   <div class="buy-safely-title">{{ t('buySafeTitle') }}</div>
                   <dl>
                     <dt>{{ t('buySafeHash') }}</dt>
                     <dd><a [href]="externalMarketUrl + '/ethscriptions/' + phunk.hashId" [title]="phunk.hashId" target="_blank" rel="noopener noreferrer">{{ phunk.hashId.slice(0, 8) }}…{{ phunk.hashId.slice(-6) }}</a></dd>
-                    <dt>{{ t('buySafeSeller') }}</dt>
-                    <dd><a [href]="explorerUrl + '/address/' + phunk.prevOwner" [title]="phunk.prevOwner" target="_blank" rel="noopener noreferrer"><app-address [address]="phunk.prevOwner" /></a></dd>
+                    @if (phunk.isEscrowed && phunk.prevOwner) {
+                      <dt>{{ t('buySafeSeller') }}</dt>
+                      <dd><a [href]="explorerUrl + '/address/' + phunk.prevOwner" [title]="phunk.prevOwner" target="_blank" rel="noopener noreferrer"><app-address [address]="phunk.prevOwner" /></a></dd>
+                    }
                     @if (phunk.creator) {
                       <dt>{{ t('buySafeCreator') }}</dt>
                       <dd><a [href]="explorerUrl + '/address/' + phunk.creator" [title]="phunk.creator" target="_blank" rel="noopener noreferrer"><app-address [address]="phunk.creator" /></a></dd>
                     }
-                    <dt>{{ t('buySafeMarket') }}</dt>
-                    <dd><a [href]="explorerUrl + '/address/' + phunk.owner" [title]="phunk.owner" target="_blank" rel="noopener noreferrer"><app-address [address]="phunk.owner" /></a></dd>
+                    @if (phunk.owner) {
+                      <dt>{{ t('buySafeMarket') }}</dt>
+                      <dd><a [href]="explorerUrl + '/address/' + phunk.owner" [title]="phunk.owner" target="_blank" rel="noopener noreferrer"><app-address [address]="phunk.owner" /></a></dd>
+                    }
                   </dl>
                 </div>
               }
