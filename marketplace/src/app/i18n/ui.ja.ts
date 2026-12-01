@@ -531,5 +531,4 @@ export const UI_JA: Record<string, string> = {
   buySafeCreator: "クリエイター",
   buySafeMarket: "保管先",
   buySafeWarn: "ここに表示されている出品者からのみ購入してください。このアイテムの代金を直接支払うよう求めたり、別のアドレスからEtherscanで購入するよう求めたりする人は詐欺です。",
-  buySafeOgWarn: "このアイテムはオリジナルのEtherPhunksマーケットに出品されており、フロントランニングボットから購入を守ることができません。購入する場合は、MEV Blocker（mevblocker.io）などのプライベートRPC経由でトランザクションを送信してください。",
 };

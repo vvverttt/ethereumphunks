@@ -530,5 +530,4 @@ export const UI_ES: Record<string, string> = {
   buySafeCreator: "Creador",
   buySafeMarket: "En custodia de",
   buySafeWarn: "Compra solo al vendedor que aparece aquí. Cualquiera que te pida pagarle directamente por este artículo, o comprarlo en Etherscan desde otra dirección, te está estafando.",
-  buySafeOgWarn: "Este artículo está listado en el mercado original de EtherPhunks, que no puede proteger una compra frente a bots de front-running. Si lo compras, envía la transacción por un RPC privado como MEV Blocker (mevblocker.io).",
 };

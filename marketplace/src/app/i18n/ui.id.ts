@@ -524,5 +524,4 @@ export const UI_ID: Record<string, string> = {
   buySafeCreator: "Pembuat",
   buySafeMarket: "Disimpan oleh",
   buySafeWarn: "Hanya beli dari penjual yang ditampilkan di sini. Siapa pun yang meminta kamu membayar langsung untuk item ini, atau membelinya di Etherscan dari alamat lain, sedang menipumu.",
-  buySafeOgWarn: "Item ini terdaftar di market EtherPhunks asli, yang tidak bisa melindungi pembelian dari bot front-running. Jika kamu membelinya, kirim transaksi lewat RPC privat seperti MEV Blocker (mevblocker.io).",
 };

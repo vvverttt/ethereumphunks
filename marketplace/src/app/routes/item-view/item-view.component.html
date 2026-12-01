@@ -117,20 +117,17 @@
                   <div class="buy-safely-title">{{ t('buySafeTitle') }}</div>
                   <dl>
                     <dt>{{ t('buySafeHash') }}</dt>
-                    <dd><a [href]="externalMarketUrl + '/ethscriptions/' + phunk.hashId" target="_blank" rel="noopener noreferrer">{{ phunk.hashId }}</a></dd>
+                    <dd><a [href]="externalMarketUrl + '/ethscriptions/' + phunk.hashId" [title]="phunk.hashId" target="_blank" rel="noopener noreferrer">{{ phunk.hashId.slice(0, 8) }}…{{ phunk.hashId.slice(-6) }}</a></dd>
                     <dt>{{ t('buySafeSeller') }}</dt>
-                    <dd><a [href]="explorerUrl + '/address/' + phunk.prevOwner" target="_blank" rel="noopener noreferrer">{{ phunk.prevOwner }}</a></dd>
+                    <dd><a [href]="explorerUrl + '/address/' + phunk.prevOwner" [title]="phunk.prevOwner" target="_blank" rel="noopener noreferrer"><app-address [address]="phunk.prevOwner" /></a></dd>
                     @if (phunk.creator) {
                       <dt>{{ t('buySafeCreator') }}</dt>
-                      <dd><a [href]="explorerUrl + '/address/' + phunk.creator" target="_blank" rel="noopener noreferrer">{{ phunk.creator }}</a></dd>
+                      <dd><a [href]="explorerUrl + '/address/' + phunk.creator" [title]="phunk.creator" target="_blank" rel="noopener noreferrer"><app-address [address]="phunk.creator" /></a></dd>
                     }
                     <dt>{{ t('buySafeMarket') }}</dt>
-                    <dd><a [href]="explorerUrl + '/address/' + phunk.owner" target="_blank" rel="noopener noreferrer">{{ phunk.owner }}</a></dd>
+                    <dd><a [href]="explorerUrl + '/address/' + phunk.owner" [title]="phunk.owner" target="_blank" rel="noopener noreferrer"><app-address [address]="phunk.owner" /></a></dd>
                   </dl>
-                  <p>{{ t('buySafeWarn') }}</p>
-                  @if (isOnOldMarket(phunk)) {
-                    <p class="buy-safely-og">{{ t('buySafeOgWarn') }}</p>
-                  }
+                  <p class="buy-safely-note">{{ t('buySafeWarn') }}</p>
                 </div>
               }
 
