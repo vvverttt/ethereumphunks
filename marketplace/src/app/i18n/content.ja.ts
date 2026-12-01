@@ -102,7 +102,6 @@ export const CONTENT_JA: Content = {
     { q: 'ERC-721トークンですか？', a: 'いいえ。ERC-721トークンではなく、Ethscriptionsです。所有権は、私たちのスマートコントラクトとEthereumの転送履歴によってオンチェーンで管理されています。' },
     { q: '取引手数料はかかりますか？', a: 'はい、すべての販売に5%のロイヤリティがかかります。' },
     { q: '入札の仕組みは？', a: '入札すると、あなたのETHはマーケットプレイスコントラクトにロックされます。オーナーが入札を承認した後、5ブロックの短いクールダウンを経てあなたが確定すると、購入が完了します。ETHはその間ずっと安全です。承認される前ならいつでも引き出せますし、アイテムが他の人に売れた場合は入札がキャンセルされ、ETHは引き出し可能残高に戻ります。' },
-    { q: "サイト外も含めて、安全に購入するには？", a: "このサイトでは、購入ボタンが本当の出品者を自動で確認します。コントラクトから直接購入する場合：1) <a href=\"https://api.ethscriptions.com/v2/ethscriptions/\" target=\"_blank\" rel=\"noopener noreferrer\">api.ethscriptions.com/v2/ethscriptions/&lt;hash&gt;</a> を開きます。current_owner はマーケット 0xa48a43186612B179C0bc68Ea34B4932549a70BfA である必要があり、previous_owner が本当の出品者で、支払ってよい唯一のアドレスです。2) <a href=\"https://etherscan.io/address/0xa48a43186612B179C0bc68Ea34B4932549a70BfA#readProxyContract\" target=\"_blank\" rel=\"noopener noreferrer\">Etherscan</a> で getOffer(previous_owner, hash) を読み取り、isForSale が true であることを確認し、minValue を控えます。3) buyPhunkFrom(hash, minValue, previous_owner) を呼び出し、ちょうど minValue を送ります。別の出品者アドレスを伝えてきたり、直接支払うよう求めたりする人は詐欺です。" },
   ],
 
     'cryptophunksv67': [
@@ -132,7 +131,6 @@ export const CONTENT_JA: Content = {
       { q: 'ERC-721トークンですか？', a: 'いいえ。ERC-721トークンではなく、Ethscriptionsです。所有権は、私たちのスマートコントラクトとEthereumの転送履歴によってオンチェーンで管理されています。' },
       { q: '取引手数料はかかりますか？', a: 'Phikingsは<a href="https://etherphunks.eth.limo/" target="_blank" rel="noopener noreferrer">EtherPhunksマーケット</a>で売買されるため、その手数料は私たちの5%ロイヤリティではなく、そのマーケットプレイスの規定に従います。入札はQuantumPhunksマーケットを通じて行われるため、承認された入札には5%のロイヤリティがかかります。' },
       { q: '入札の仕組みは？', a: '入札すると、あなたのETHはQuantumPhunksのマーケットプレイスコントラクトにロックされます。Phikingsは<a href="https://etherphunks.eth.limo/" target="_blank" rel="noopener noreferrer">EtherPhunksマーケット</a>に出品されているため、オーナーはまずそこからアイテムを引き出し、その後ここであなたの入札を承認します。5ブロックの短いクールダウンの後にあなたが確定すると、購入が完了します。ETHは安全で、入札が承認される前ならいつでも引き出せます。アイテムが他の人に売れた場合は入札がキャンセルされ、ETHは引き出し可能残高に戻ります。' },
-      { q: "サイト外も含めて、安全に購入するには？", a: "このサイトでは、購入ボタンが本当の出品者を自動で確認します。コントラクトから直接購入する場合：1) <a href=\"https://api.ethscriptions.com/v2/ethscriptions/\" target=\"_blank\" rel=\"noopener noreferrer\">api.ethscriptions.com/v2/ethscriptions/&lt;hash&gt;</a> を開きます。current_owner はマーケット 0xa48a43186612B179C0bc68Ea34B4932549a70BfA である必要があり、previous_owner が本当の出品者で、支払ってよい唯一のアドレスです。2) <a href=\"https://etherscan.io/address/0xa48a43186612B179C0bc68Ea34B4932549a70BfA#readProxyContract\" target=\"_blank\" rel=\"noopener noreferrer\">Etherscan</a> で getOffer(previous_owner, hash) を読み取り、isForSale が true であることを確認し、minValue を控えます。3) buyPhunkFrom(hash, minValue, previous_owner) を呼び出し、ちょうど minValue を送ります。別の出品者アドレスを伝えてきたり、直接支払うよう求めたりする人は詐欺です。" },
     ],
     'phunklloween': [
       { q: 'Phunklloweenとは？', a: '67点からなるハロウィンコレクションで、Phikings（#10,320–10,386）に続く、DystoLabzシリーズ最新の手作り拡張版です。すべての作品が真の1/1で、24x24のパンクフォーマットでゼロから作られ、ハロウィンのアイコンをテーマにしています。映画、テレビ、文学、民間伝承から集めたスラッシャー、ヴァンパイア、魔女、幽霊、モンスターたち。Nosferatu（1922年）やHeadless Horsemanから、Michael Myers、Pennywise、Jack Skellington、Samまで。#10,387–10,453の番号が付けられ、Ethscriptionsとして完全オンチェーンで刻まれています。' },
@@ -142,7 +140,6 @@ export const CONTENT_JA: Content = {
       { q: 'ERC-721トークンですか？', a: 'いいえ。ERC-721トークンではなく、Ethscriptionsです。所有権は、私たちのスマートコントラクトとEthereumの転送履歴によってオンチェーンで管理されています。' },
       { q: '取引手数料はかかりますか？', a: 'はい、すべての販売に5%のロイヤリティがかかります。' },
       { q: '入札の仕組みは？', a: '入札すると、あなたのETHはマーケットプレイスコントラクトにロックされます。オーナーが入札を承認した後、5ブロックの短いクールダウンを経てあなたが確定すると、購入が完了します。ETHはその間ずっと安全です。承認される前ならいつでも引き出せますし、アイテムが他の人に売れた場合は入札がキャンセルされ、ETHは引き出し可能残高に戻ります。' },
-      { q: "サイト外も含めて、安全に購入するには？", a: "このサイトでは、購入ボタンが本当の出品者を自動で確認します。コントラクトから直接購入する場合：1) <a href=\"https://api.ethscriptions.com/v2/ethscriptions/\" target=\"_blank\" rel=\"noopener noreferrer\">api.ethscriptions.com/v2/ethscriptions/&lt;hash&gt;</a> を開きます。current_owner はマーケット 0xa48a43186612B179C0bc68Ea34B4932549a70BfA である必要があり、previous_owner が本当の出品者で、支払ってよい唯一のアドレスです。2) <a href=\"https://etherscan.io/address/0xa48a43186612B179C0bc68Ea34B4932549a70BfA#readProxyContract\" target=\"_blank\" rel=\"noopener noreferrer\">Etherscan</a> で getOffer(previous_owner, hash) を読み取り、isForSale が true であることを確認し、minValue を控えます。3) buyPhunkFrom(hash, minValue, previous_owner) を呼び出し、ちょうど minValue を送ります。別の出品者アドレスを伝えてきたり、直接支払うよう求めたりする人は詐欺です。" },
     ],
     'ethsrocks': [
       { q: 'EthsRocksはどのように用意され、配布されたのですか？', a: 'EthsRocksは公開中で、Chopperdadからフォークした私たちのオークションハウスとマーケットに初めて登場したコレクションです。100個の通常EthsRocksの大半は、Missing PhunksやDystoPhunksを0.67 ETH未満で売却・出品しなかった77のユニークなウォレットにエアドロップされ（一部は2個受け取りました）、現在はホルダーの手元にあります。残りはオークションハウスのテストに使われ、合計8個が最低落札価格ゼロでオークションにかけられました。6個のインフィニティ・ストーンは私たちが保有しており、後日配布する予定です。' },

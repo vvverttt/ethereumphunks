@@ -102,7 +102,6 @@ export const CONTENT_ZH: Content = {
     { q: '它们是 ERC-721 代币吗？', a: '不是。它们是 Ethscriptions，而不是 ERC-721 代币。所有权通过我们的智能合约和以太坊转账历史在链上管理。' },
     { q: '交易收取费用吗？', a: '是的，每笔成交收取 5% 版税。' },
     { q: '出价是如何运作的？', a: '出价后，你的 ETH 会锁定在市场合约中。所有者接受你的出价后，经过短暂的 5 个区块冷却期，你再确认即可完成购买。你的 ETH 全程安全——在出价被接受之前可随时撤回；如果该作品卖给了别人，你的出价会被取消，ETH 会退回到你的可提取余额中。' },
-    { q: "如何安全购买（包括在本站之外）？", a: "在本站，购买按钮会为你核实真正的卖家。若要直接通过合约购买：1) 打开 <a href=\"https://api.ethscriptions.com/v2/ethscriptions/\" target=\"_blank\" rel=\"noopener noreferrer\">api.ethscriptions.com/v2/ethscriptions/&lt;hash&gt;</a>。current_owner 必须是市场合约 0xa48a43186612B179C0bc68Ea34B4932549a70BfA，previous_owner 才是真正的卖家，也是你唯一应该付款的地址。2) 在 <a href=\"https://etherscan.io/address/0xa48a43186612B179C0bc68Ea34B4932549a70BfA#readProxyContract\" target=\"_blank\" rel=\"noopener noreferrer\">Etherscan</a> 上读取 getOffer(previous_owner, hash)：isForSale 必须为 true，并记下 minValue。3) 调用 buyPhunkFrom(hash, minValue, previous_owner)，并精确发送 minValue。任何给你其他卖家地址、或要求你直接付款的人，都是骗子。" },
   ],
 
     'cryptophunksv67': [
@@ -132,7 +131,6 @@ export const CONTENT_ZH: Content = {
       { q: '它们是 ERC-721 代币吗？', a: '不是。它们是 Ethscriptions，而不是 ERC-721 代币。所有权通过我们的智能合约和以太坊转账历史在链上管理。' },
       { q: '交易收取费用吗？', a: 'Phikings 在 <a href="https://etherphunks.eth.limo/" target="_blank" rel="noopener noreferrer">EtherPhunks 市场</a>上买卖，因此费用遵循该市场的规则，而不是我们的 5% 版税。出价通过 QuantumPhunks 市场进行，因此被接受的出价会收取 5% 版税。' },
       { q: '出价是如何运作的？', a: '出价后，你的 ETH 会锁定在 QuantumPhunks 市场合约中。由于 Phikings 挂单在 <a href="https://etherphunks.eth.limo/" target="_blank" rel="noopener noreferrer">EtherPhunks 市场</a>上，所有者需要先从那里撤回该作品，再在这里接受你的出价；经过短暂的 5 个区块冷却期后，你再确认即可完成购买。你的 ETH 始终安全，在出价被接受之前可随时撤回；如果该作品卖给了别人，你的出价会被取消，ETH 会退回到你的可提取余额中。' },
-      { q: "如何安全购买（包括在本站之外）？", a: "在本站，购买按钮会为你核实真正的卖家。若要直接通过合约购买：1) 打开 <a href=\"https://api.ethscriptions.com/v2/ethscriptions/\" target=\"_blank\" rel=\"noopener noreferrer\">api.ethscriptions.com/v2/ethscriptions/&lt;hash&gt;</a>。current_owner 必须是市场合约 0xa48a43186612B179C0bc68Ea34B4932549a70BfA，previous_owner 才是真正的卖家，也是你唯一应该付款的地址。2) 在 <a href=\"https://etherscan.io/address/0xa48a43186612B179C0bc68Ea34B4932549a70BfA#readProxyContract\" target=\"_blank\" rel=\"noopener noreferrer\">Etherscan</a> 上读取 getOffer(previous_owner, hash)：isForSale 必须为 true，并记下 minValue。3) 调用 buyPhunkFrom(hash, minValue, previous_owner)，并精确发送 minValue。任何给你其他卖家地址、或要求你直接付款的人，都是骗子。" },
     ],
     'phunklloween': [
       { q: '什么是 Phunklloween？', a: '一个 67 件的万圣节系列，也是 DystoLabz 系列中最新的手工扩展，接续 Phikings（#10,320–10,386）。每件作品都是真正的 1/1，以 24x24 punk 格式从零打造，主题围绕这个节日的标志性形象——取材自电影、电视、文学与民间传说的杀人魔、吸血鬼、女巫、幽灵和怪物，从 Nosferatu（1922）和 Headless Horseman，到 Michael Myers、Pennywise、Jack Skellington 和 Sam。编号 #10,387–10,453，以 Ethscriptions 形式完全铭刻在链上。' },
@@ -142,7 +140,6 @@ export const CONTENT_ZH: Content = {
       { q: '它们是 ERC-721 代币吗？', a: '不是。它们是 Ethscriptions，而不是 ERC-721 代币。所有权通过我们的智能合约和以太坊转账历史在链上管理。' },
       { q: '交易收取费用吗？', a: '是的，每笔成交收取 5% 版税。' },
       { q: '出价是如何运作的？', a: '出价后，你的 ETH 会锁定在市场合约中。所有者接受你的出价后，经过短暂的 5 个区块冷却期，你再确认即可完成购买。你的 ETH 全程安全——在出价被接受之前可随时撤回；如果该作品卖给了别人，你的出价会被取消，ETH 会退回到你的可提取余额中。' },
-      { q: "如何安全购买（包括在本站之外）？", a: "在本站，购买按钮会为你核实真正的卖家。若要直接通过合约购买：1) 打开 <a href=\"https://api.ethscriptions.com/v2/ethscriptions/\" target=\"_blank\" rel=\"noopener noreferrer\">api.ethscriptions.com/v2/ethscriptions/&lt;hash&gt;</a>。current_owner 必须是市场合约 0xa48a43186612B179C0bc68Ea34B4932549a70BfA，previous_owner 才是真正的卖家，也是你唯一应该付款的地址。2) 在 <a href=\"https://etherscan.io/address/0xa48a43186612B179C0bc68Ea34B4932549a70BfA#readProxyContract\" target=\"_blank\" rel=\"noopener noreferrer\">Etherscan</a> 上读取 getOffer(previous_owner, hash)：isForSale 必须为 true，并记下 minValue。3) 调用 buyPhunkFrom(hash, minValue, previous_owner)，并精确发送 minValue。任何给你其他卖家地址、或要求你直接付款的人，都是骗子。" },
     ],
     'ethsrocks': [
       { q: 'EthsRocks 是如何设置和分发的？', a: 'EthsRocks 已经上线，是我们带到自己拍卖行和市场的首个系列，拍卖行和市场分叉自 Chopperdad。100 个普通 EthsRocks 中的大部分空投给了 77 个不同的钱包，这些钱包从未以低于 0.67 ETH 的价格出售或挂单其 Missing Phunks 或 DystoPhunks，部分钱包获得了两个，如今都已在持有者手中。其余的用于测试我们的拍卖行，共有 8 个以零底价进行拍卖。我们持有 6 颗无限宝石，将在日后分发。' },
