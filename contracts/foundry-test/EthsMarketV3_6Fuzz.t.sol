@@ -33,76 +33,78 @@ contract EthsMarketV3_6FuzzTest is Test {
         return address(uint160(uint256(keccak256(abi.encode(a, salt)))) | uint160(1 << 150));
     }
 
+    /// A hash whose first 4 bytes equal one of the market's function selectors is routed to
+    /// that function instead of the fallback (no real collection hash collides; audit ASM-7).
+    /// The fuzzer finds selectors in the bytecode, so skip those inputs.
     function _dep(address who, bytes32 id) internal {
-        vm.prank(who); (bool ok,) = address(m).call(abi.encodePacked(id)); assertTrue(ok);
+        vm.assume(address(m).code.length > 0);
+        vm.prank(who); (bool ok,) = address(m).call(abi.encodePacked(id));
+        vm.assume(ok && !m.userEthscriptionDefinitelyNotStored(who, id));
     }
 
-    /// Whatever the attacker does to the offer, a buy naming the seller the buyer saw
-    /// either pays exactly that seller or reverts. The attacker never gets the ETH.
-    function testFuzz_buy_pays_named_seller_or_reverts(
-        bytes32 id, address s0, address a0, address b0, uint96 price, uint96 attackPrice, bool frontrun
+    /// Whatever a fake depositor does (relist at any price, delist, withdraw its fake
+    /// record), a buy naming the real seller succeeds and pays exactly that seller.
+    function testFuzz_buy_always_pays_real_seller(
+        bytes32 id, address s0, address a0, address b0, uint96 price, uint96 attackPrice, uint8 action
     ) public {
         address seller = _eoa(s0, 1); address attacker = _eoa(a0, 2); address buyer = _eoa(b0, 3);
         vm.assume(seller != attacker && buyer != seller && buyer != attacker);
         _dep(seller, id); _dep(attacker, id);
         vm.roll(block.number + 6);
         vm.prank(seller); m.offerPhunkForSale(id, price);
-        if (frontrun) { vm.prank(attacker); m.offerPhunkForSale(id, attackPrice); }
+
+        vm.startPrank(attacker);
+        if (action % 4 == 0) m.offerPhunkForSale(id, attackPrice);
+        else if (action % 4 == 1) m.phunkNoLongerForSale(id);
+        else if (action % 4 == 2) m.withdrawPhunk(id);
+        else { m.offerPhunkForSaleToAddress(id, attackPrice, buyer); }
+        vm.stopPrank();
 
         bytes32[] memory ids = new bytes32[](1); ids[0] = id;
         uint[] memory ps = new uint[](1); ps[0] = price;
         address[] memory ss = new address[](1); ss[0] = seller;
         vm.deal(buyer, price);
-
         vm.prank(buyer);
-        try m.batchBuyPhunkFrom{value: price}(ids, ps, ss) {
-            assertFalse(frontrun, "a hijacked listing must never sell");
-            uint royalty = uint(price) * 500 / 10000;
-            assertEq(m.pendingWithdrawals(seller), uint(price) - royalty, "seller paid");
-        } catch {
-            assertTrue(frontrun, "honest buy must not revert");
-            assertEq(buyer.balance, price, "buyer keeps ETH");
-        }
+        m.batchBuyPhunkFrom{value: price}(ids, ps, ss);
+
+        uint royalty = uint(price) * 500 / 10000;
+        assertEq(m.pendingWithdrawals(seller), uint(price) - royalty, "seller paid");
         assertEq(m.pendingWithdrawals(attacker), 0, "attacker never credited");
     }
 
-    /// Nobody but the listing's seller can delist it, whatever records they hold.
-    function testFuzz_only_seller_can_delist(bytes32 id, address s0, address a0, uint96 price) public {
+    /// A fake depositor's delist/withdraw never removes the real seller's offer.
+    function testFuzz_fake_depositor_cannot_remove_real_offer(bytes32 id, address s0, address a0, uint96 price) public {
         address seller = _eoa(s0, 1); address attacker = _eoa(a0, 2);
         vm.assume(seller != attacker);
         _dep(seller, id); _dep(attacker, id);
         vm.prank(seller); m.offerPhunkForSale(id, price);
-
-        vm.prank(attacker);
-        vm.expectRevert(EtherPhunksMarketV3_6.NotListingSeller.selector);
-        m.phunkNoLongerForSale(id);
-
+        vm.prank(attacker); m.phunkNoLongerForSale(id);
         vm.roll(block.number + 6);
         vm.prank(attacker); m.withdrawPhunk(id);
-        (bool forSale,, address s,,) = m.phunksOfferedForSale(id);
-        assertTrue(forSale); assertEq(s, seller);
+        (bool forSale,,, uint v,) = m.getOffer(seller, id);
+        assertTrue(forSale); assertEq(v, price);
     }
 
-    /// Batch: one swapped listing anywhere in the batch reverts the whole batch.
-    function testFuzz_batch_any_swap_reverts(uint8 n, uint8 victimIdx, address a0) public {
-        n = uint8(bound(n, 1, 10)); victimIdx = uint8(bound(victimIdx, 0, n - 1));
+    /// Batch with a fake listing on every item still buys every item from its real seller.
+    function testFuzz_batch_with_fakes_pays_every_real_seller(uint8 n, address a0) public {
+        n = uint8(bound(n, 1, 10));
         address attacker = _eoa(a0, 9); address buyer = address(0xB0B);
         bytes32[] memory ids = new bytes32[](n); uint[] memory ps = new uint[](n); address[] memory ss = new address[](n);
         uint total;
         for (uint i; i < n; i++) {
             ids[i] = keccak256(abi.encode("item", i)); ss[i] = _eoa(address(uint160(i + 100)), 1); ps[i] = 0.01 ether * (i + 1);
-            _dep(ss[i], ids[i]); total += ps[i];
+            _dep(ss[i], ids[i]); _dep(attacker, ids[i]); total += ps[i];
         }
-        _dep(attacker, ids[victimIdx]);
         vm.roll(block.number + 6);
-        for (uint i; i < n; i++) { vm.prank(ss[i]); m.offerPhunkForSale(ids[i], ps[i]); }
-        vm.prank(attacker); m.offerPhunkForSale(ids[victimIdx], ps[victimIdx]);
-
+        for (uint i; i < n; i++) {
+            vm.prank(ss[i]); m.offerPhunkForSale(ids[i], ps[i]);
+            vm.prank(attacker); m.offerPhunkForSale(ids[i], 1);
+        }
         vm.deal(buyer, total);
         vm.prank(buyer);
-        vm.expectRevert(abi.encodeWithSelector(
-            EtherPhunksMarketV3_6.SellerChanged.selector, ids[victimIdx], ss[victimIdx], attacker));
         m.batchBuyPhunkFrom{value: total}(ids, ps, ss);
+        for (uint i; i < n; i++) assertEq(m.pendingWithdrawals(ss[i]), ps[i] - ps[i] * 500 / 10000);
+        assertEq(m.pendingWithdrawals(attacker), 0);
     }
 }
 
@@ -145,7 +147,7 @@ contract EthsMarketV3_6Handler is Test {
 
     function buy(uint i, uint s) external {
         bytes32 id = ids[i % 5]; address named = sellers[s % 3];
-        (bool forSale,,, uint price,) = m.phunksOfferedForSale(id);
+        (bool forSale,,, uint price,) = m.getOffer(named, id);
         if (!forSale) return;
         bytes32[] memory a = new bytes32[](1); a[0] = id;
         uint[] memory p = new uint[](1); p[0] = price;

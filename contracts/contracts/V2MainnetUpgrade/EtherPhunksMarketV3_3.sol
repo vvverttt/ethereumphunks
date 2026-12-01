@@ -58,7 +58,7 @@ contract EtherPhunksMarketV3_3 is EtherPhunksMarketV3_2 {
     // The ethscriptions protocol only honors the transfer of the real phunkId
     // (first word) since the sender doesn't own ethscriptions equal to the
     // signature / bidder / minValue words — same property DEPOSIT_AND_LIST relies on.
-    fallback() external override {
+    fallback() external virtual override {
         require(!paused(), "Contract is paused");
 
         bytes32 signature;

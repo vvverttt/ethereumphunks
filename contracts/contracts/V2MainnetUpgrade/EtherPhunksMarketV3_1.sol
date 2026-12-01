@@ -114,7 +114,7 @@ contract EtherPhunksMarketV3_1 is
         bytes32 phunkId,
         uint minSalePriceInWei,
         address toAddress
-    ) public nonReentrant {
+    ) public virtual nonReentrant {
         if (userEthscriptionDefinitelyNotStored(msg.sender, phunkId)) {
             revert EthscriptionNotDeposited();
         }
@@ -133,7 +133,7 @@ contract EtherPhunksMarketV3_1 is
     function _offerPhunkForSale(
         bytes32 phunkId,
         uint minSalePriceInWei
-    ) internal {
+    ) internal virtual {
         if (userEthscriptionDefinitelyNotStored(msg.sender, phunkId)) {
             revert EthscriptionNotDeposited();
         }
@@ -343,7 +343,7 @@ contract EtherPhunksMarketV3_1 is
         }
     }
 
-    function _invalidateListing(bytes32 phunkId) internal {
+    function _invalidateListing(bytes32 phunkId) internal virtual {
         delete phunksOfferedForSale[phunkId];
     }
 

@@ -106,32 +106,23 @@ contract EthsMarketV3_6Fork is Test {
         address buyer = address(uint160(uint256(0xB0B000000000000000000000000000000000)));
         uint blocked; uint honest; uint skipped;
         for (uint i; i < ids.length; i++) {
-            (bool f,, address s, uint p,) = m.phunksOfferedForSale(ids[i]);
-            if (!(f && s == sellers[i] && p == prices[i])) { skipped++; continue; }
+            (bool f,, address s, uint p,) = m.getOffer(sellers[i], ids[i]);
+            if (!(f && p == prices[i])) { skipped++; continue; }
             bytes32[] memory a = new bytes32[](1); a[0] = ids[i];
             uint[] memory pp = new uint[](1); pp[0] = p;
             address[] memory ss = new address[](1); ss[0] = s;
 
             uint snap = vm.snapshotState();
-            // attack: fake deposit + front-run overwrite
+            // attack: fake deposit, fake relist, fake delist -- then the honest buy
+            address rr = 0x19d57A31b982d3d75c16358795A4D19c803e4A72; // royalty receiver (100%)
             vm.prank(attacker); (bool ok,) = MARKET.call(abi.encodePacked(ids[i])); require(ok);
             vm.roll(block.number + 6);
-            // a fake depositor cannot delist the real seller's listing
-            vm.prank(attacker); vm.expectRevert(EtherPhunksMarketV3_6.NotListingSeller.selector);
-            m.phunkNoLongerForSale(ids[i]);
-            vm.prank(attacker); m.offerPhunkForSale(ids[i], p);
-            vm.deal(buyer, p);
-            vm.prank(buyer);
-            vm.expectRevert(abi.encodeWithSelector(EtherPhunksMarketV3_6.SellerChanged.selector, ids[i], s, attacker));
-            m.batchBuyPhunkFrom{value: p}(a, pp, ss);
-            assertEq(m.pendingWithdrawals(attacker), 0);
-            blocked++;
-            vm.revertToState(snap);
+            vm.prank(attacker); m.offerPhunkForSale(ids[i], 1);
+            vm.prank(attacker); m.phunkNoLongerForSale(ids[i]);
+            vm.prank(attacker); m.offerPhunkForSale(ids[i], 1);
+            (bool still,,,,) = m.getOffer(s, ids[i]);
+            assertTrue(still, "real listing untouched by fake depositor");
 
-            // honest buy still works and pays the real seller (price - royalty)
-            snap = vm.snapshotState();
-            // royalty receiver is quantumphunks.eth (100%), which is also a seller of some items
-            address rr = 0x19d57A31b982d3d75c16358795A4D19c803e4A72;
             uint before = m.pendingWithdrawals(s);
             uint rrBefore = m.pendingWithdrawals(rr);
             vm.deal(buyer, p);
@@ -143,8 +134,9 @@ contract EthsMarketV3_6Fork is Test {
                 assertEq(m.pendingWithdrawals(s) - before, p - royalty, "seller paid");
                 assertEq(m.pendingWithdrawals(rr) - rrBefore, royalty, "royalty paid");
             }
-            (f,,,,) = m.phunksOfferedForSale(ids[i]); assertFalse(f);
-            honest++;
+            assertEq(m.pendingWithdrawals(attacker), 0, "attacker never paid");
+            (f,,,,) = m.getOffer(s, ids[i]); assertFalse(f);
+            blocked++; honest++;
             vm.revertToState(snap);
         }
 
@@ -154,19 +146,19 @@ contract EthsMarketV3_6Fork is Test {
         m.batchBuyPhunk{value: 0}(new bytes32[](0), new uint[](0));
 
         emit log_named_uint("live listings before upgrade", listedBefore);
-        emit log_named_uint("attacks blocked", blocked);
+        emit log_named_uint("attacks made inert", blocked);
         emit log_named_uint("honest buys ok", honest);
         emit log_named_uint("skipped (not live)", skipped);
         assertEq(blocked, listedBefore); assertEq(honest, listedBefore);
     }
 
     /// Fuzz on the fork: random live listing, random attack price.
-    function testFuzz_fork_attack_always_blocked(uint256 seed, uint96 attackPrice) public {
+    function testFuzz_fork_attack_inert_real_sale_ok(uint256 seed, uint96 attackPrice) public {
         if (!live) return;
         _upgrade();
         uint i = seed % ids.length;
-        (bool f,, address s, uint p,) = m.phunksOfferedForSale(ids[i]);
-        vm.assume(f && s == sellers[i]);
+        (bool f,, address s, uint p,) = m.getOffer(sellers[i], ids[i]);
+        vm.assume(f);
         address attacker = address(uint160(uint256(0xA77AC000000000000000000000000000000000)));
         address buyer = address(uint160(uint256(0xB0B000000000000000000000000000000000)));
         vm.prank(attacker); (bool ok,) = MARKET.call(abi.encodePacked(ids[i])); require(ok);
@@ -176,8 +168,10 @@ contract EthsMarketV3_6Fork is Test {
         uint[] memory pp = new uint[](1); pp[0] = p;
         address[] memory ss = new address[](1); ss[0] = s;
         vm.deal(buyer, p);
-        vm.prank(buyer);
-        try m.batchBuyPhunkFrom{value: p}(a, pp, ss) { fail(); } catch {}
-        assertEq(buyer.balance, p); assertEq(m.pendingWithdrawals(attacker), 0);
+        uint before = m.pendingWithdrawals(s);
+        vm.prank(buyer); m.batchBuyPhunkFrom{value: p}(a, pp, ss);
+        assertGt(m.pendingWithdrawals(s), before, "real seller paid");
+        assertEq(buyer.balance, 0);
+        assertEq(m.pendingWithdrawals(attacker), 0);
     }
 }

@@ -662,8 +662,19 @@ export class EthscriptionsService {
     );
     if (!trackedSlugs.has((phunk.slug || '').toLowerCase())) return;
 
+    // Our market (V3_6+) keeps one offer per (seller, hash): anyone can "deposit" any hash
+    // (ESIP-2), but a fake depositor's listing/delisting/sale only ever touches its OWN slot,
+    // never the real depositor's. So events from anyone other than the real depositor
+    // (phunk.prevOwner) must not change the real listing in our DB.
+    const perSellerMarket = !!marketAddressL1 && log.address?.toLowerCase() === marketAddressL1;
+    const realDepositor = (phunk.prevOwner || '').toLowerCase();
+
     if (eventName === 'PhunkBought') {
       const { phunkId: hashId, fromAddress, toAddress, value } = args;
+
+      // A sale of a fake depositor's own offer (only possible by calling the contract directly
+      // and naming that seller) moves nothing under the protocol and leaves the real listing.
+      if (perSellerMarket && (fromAddress || '').toLowerCase() !== realDepositor) return;
 
       // Remove listing (may already be removed by PhunkNoLongerForSale in the same tx)
       await this.storageSvc.removeListing(hashId);
@@ -685,6 +696,9 @@ export class EthscriptionsService {
 
     if (eventName === 'PhunkNoLongerForSale') {
       const { phunkId: hashId } = args;
+
+      // Fake depositor clearing its own slot: the real listing is untouched on-chain.
+      if (perSellerMarket && (txn.from || '').toLowerCase() !== realDepositor) return;
 
       const removedListing = await this.storageSvc.removeListing(hashId);
       if (!removedListing) return;
@@ -802,9 +816,10 @@ export class EthscriptionsService {
           hashId
         );
 
-        // Since this listing will STILL overwrite existing listings
-        // on the smart contract, we must delete it from the database
-        await this.storageSvc.removeListing(hashId);
+        // On markets with ONE offer slot per hash (the OG market, and ours before V3_6) this
+        // listing overwrote the real one on-chain, so drop it from the DB. On our per-seller
+        // market it landed in the faker's own slot and the real listing still stands.
+        if (!perSellerMarket) await this.storageSvc.removeListing(hashId);
         return;
       }
 
