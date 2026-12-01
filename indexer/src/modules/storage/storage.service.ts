@@ -62,11 +62,15 @@ export class StorageService implements OnModuleInit {
    * Removes a bid from the database
    * @param hashId - The hash ID of the bid to remove
    */
-  async removeBid(hashId: string): Promise<void> {
-    const response: db.ListingResponse = await this.supabase
+  async removeBid(hashId: string, ownerAddress?: string): Promise<void> {
+    // ownerAddress (optional): only remove the row keyed to that owner, so a bid event about
+    // a different (e.g. fake-depositor) owner can't delete the real bid row.
+    let q = this.supabase
       .from('bids' + this.suffix)
       .delete()
       .eq('hashId', hashId);
+    if (ownerAddress) q = q.eq('ownerAddress', ownerAddress.toLowerCase());
+    const response: db.ListingResponse = await q;
     const { error } = response;
     if (error) return Logger.error(error.details, error.message);
     Logger.log('Removed bid', hashId);
@@ -108,11 +112,13 @@ export class StorageService implements OnModuleInit {
   /**
    * Marks a bid as accepted (records the acceptedBlock for the 5-block confirm cooldown).
    */
-  async setBidAccepted(hashId: string, blockNumber: number): Promise<void> {
-    const response: db.BidResponse = await this.supabase
+  async setBidAccepted(hashId: string, blockNumber: number, ownerAddress?: string): Promise<void> {
+    let q = this.supabase
       .from('bids' + this.suffix)
       .update({ acceptedBlock: blockNumber })
       .eq('hashId', hashId);
+    if (ownerAddress) q = q.eq('ownerAddress', ownerAddress.toLowerCase());
+    const response: db.BidResponse = await q;
     const { error } = response;
     if (error) return Logger.error(error.details, error.message);
     Logger.log('Marked bid accepted', hashId, blockNumber);

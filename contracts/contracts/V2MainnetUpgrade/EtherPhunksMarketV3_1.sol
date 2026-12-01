@@ -254,7 +254,7 @@ contract EtherPhunksMarketV3_1 is
     function _onPotentialEthscriptionDeposit(
         address previousOwner,
         bytes calldata userCalldata
-    ) internal override {
+    ) internal virtual override {
         require(userCalldata.length % 32 == 0, "Invalid ethscription length");
 
         for (uint256 i = 0; i < userCalldata.length / 32; i++) {
@@ -273,7 +273,7 @@ contract EtherPhunksMarketV3_1 is
     function _onPotentialSingleEthscriptionDeposit(
         address previousOwner,
         bytes32 phunkId
-    ) internal {
+    ) internal virtual {
         if (userEthscriptionPossiblyStored(previousOwner, phunkId)) {
             revert EthscriptionAlreadyReceivedFromSender();
         }
@@ -347,7 +347,7 @@ contract EtherPhunksMarketV3_1 is
         delete phunksOfferedForSale[phunkId];
     }
 
-    function _addPoints(address owner, uint256 amount) internal {
+    function _addPoints(address owner, uint256 amount) internal virtual {
         try IPoints(pointsAddress).addPoints(owner, amount) {} catch {}
     }
 

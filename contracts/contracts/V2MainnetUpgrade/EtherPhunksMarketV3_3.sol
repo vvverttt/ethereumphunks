@@ -126,7 +126,7 @@ contract EtherPhunksMarketV3_3 is EtherPhunksMarketV3_2 {
         bytes32 phunkId,
         address bidder,
         uint256 minValue
-    ) internal {
+    ) internal virtual {
         Bid storage bid = bids[owner][phunkId];
         require(bid.hasBid, "No bid");
         require(bid.bidder == bidder, "Bidder mismatch");

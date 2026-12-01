@@ -93,7 +93,7 @@ contract EtherPhunksMarketV3_2 is EtherPhunksMarketV3_1 {
 
     // Step 2: owner accepts bid. Ethscription must already be in escrow.
     // Any active listing on this phunk is auto-invalidated to prevent double-sale.
-    function acceptBid(bytes32 phunkId, address bidder, uint256 minValue) external whenNotPaused nonReentrant {
+    function acceptBid(bytes32 phunkId, address bidder, uint256 minValue) external virtual whenNotPaused nonReentrant {
         Bid storage bid = bids[msg.sender][phunkId];
         require(bid.hasBid, "No bid");
         require(bid.bidder == bidder, "Bidder mismatch");

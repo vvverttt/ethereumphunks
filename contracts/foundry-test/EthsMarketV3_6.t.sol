@@ -21,6 +21,7 @@ contract EthsMarketV3_6Test is Test {
     bytes32 constant LIST_SIG = keccak256("DEPOSIT_AND_LIST_SIGNATURE");
 
     EtherPhunksMarketV3_6 m6;
+    event PhunkNoLongerForSale(bytes32 indexed phunkId);
 
     function _deploy(address impl) internal returns (address) {
         return address(new ERC1967Proxy(impl, abi.encodeCall(EtherPhunksMarketV3_2.initialize, (6, address(0xBEEF)))));
@@ -265,5 +266,120 @@ contract EthsMarketV3_6Test is Test {
         assertEq(m6.pendingWithdrawals(bidder), 2 ether, "standing bid refunded on sale");
         (bool legacyForSale,,,,) = m6.phunksOfferedForSale(PHUNK);
         assertFalse(legacyForSale, "legacy slot cleared");
+    }
+
+    // ---- regressions from the 2026-12-01 V3_6 audit ---------------------------------
+
+    /// F1/C-1/L-1: accepting a bid CANCELS the seller's offer; it must not revive on expiry.
+    function test_audit_accept_cancels_offer_no_revival_after_expiry() public {
+        _v36();
+        vm.prank(bidder); m6.enterBid{value: 0.2 ether}(PHUNK, seller);
+        vm.prank(seller); m6.acceptBid(PHUNK, bidder, 0.2 ether);
+        vm.roll(block.number + m6.ACCEPTED_BID_EXPIRY_BLOCKS() + 1);
+        m6.expireAcceptedBid(PHUNK, seller);
+        assertFalse(_forSale(seller), "old offer must stay cancelled");
+        (bytes32[] memory ids, uint[] memory ps, address[] memory ss) = _arrs(seller);
+        vm.prank(buyer);
+        vm.expectRevert(abi.encodeWithSelector(EtherPhunksMarketV3_6.OfferNotAvailable.selector, PHUNK, seller));
+        m6.batchBuyPhunkFrom{value: PRICE}(ids, ps, ss);
+    }
+
+    /// F2/M-1: withdrawing cancels an ACCEPTED bid too, so the bidder can't confirm at the
+    /// old price against a later re-deposit.
+    function test_audit_withdraw_cancels_accepted_bid() public {
+        _v36();
+        vm.prank(bidder); m6.enterBid{value: 0.1 ether}(PHUNK, seller);
+        vm.prank(seller); m6.acceptBid(PHUNK, bidder, 0.1 ether);
+        vm.roll(block.number + 6);
+        vm.prank(seller); m6.withdrawPhunk(PHUNK);
+        assertEq(m6.pendingWithdrawals(bidder), 0.1 ether, "bidder refunded");
+        (bool has,,,) = m6.bids(seller, PHUNK);
+        assertFalse(has, "accepted bid gone");
+
+        // seller re-deposits and lists high; the old bidder can't snipe it
+        vm.prank(seller);
+        (bool ok,) = address(m6).call(abi.encodePacked(PHUNK, LIST_SIG, bytes32(uint256(5 ether)), bytes32(0)));
+        assertTrue(ok);
+        vm.roll(block.number + 6);
+        vm.prank(bidder); vm.expectRevert("No bid");
+        m6.confirmBid(PHUNK, seller);
+        assertTrue(_forSale(seller), "new listing visible");
+    }
+
+    /// F3/L-1: a stale pre-upgrade listing is cleared when its seller deposits the hash again.
+    function test_audit_stale_legacy_listing_cleared_on_redeposit() public {
+        address p = _deploy(address(new EtherPhunksMarketV3_5()));
+        EtherPhunksMarketV3_5 m5 = EtherPhunksMarketV3_5(payable(p));
+        // V3_5 path that leaves a listing behind: accept bid, relist, bidder confirms
+        _deposit(p, seller, PHUNK);
+        vm.prank(bidder); m5.enterBid{value: 0.1 ether}(PHUNK, seller);
+        vm.prank(seller); m5.acceptBid(PHUNK, bidder, 0.1 ether);
+        vm.prank(seller); m5.offerPhunkForSale(PHUNK, 0.01 ether);
+        vm.roll(block.number + 6);
+        vm.prank(bidder); m5.confirmBid(PHUNK, seller);
+        (bool staleListed,,,,) = m5.phunksOfferedForSale(PHUNK);
+        assertTrue(staleListed, "V3_5 leaves the listing behind");
+
+        bytes32 slot = 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc;
+        vm.store(p, slot, bytes32(uint256(uint160(address(new EtherPhunksMarketV3_6())))));
+        m6 = EtherPhunksMarketV3_6(payable(p));
+
+        _deposit(p, seller, PHUNK);                     // seller gets it back and re-escrows
+        vm.roll(block.number + 6);
+        assertFalse(_forSale(seller), "stale 0.01 ETH price must not revive");
+        (staleListed,,,,) = m6.phunksOfferedForSale(PHUNK);
+        assertFalse(staleListed, "legacy slot cleared");
+    }
+
+    /// I-3: a codeless points address never breaks a sale (try/catch alone reverted).
+    function test_audit_codeless_points_does_not_break_sale() public {
+        _v36();
+        vm.etch(address(0xBEEF), "");                   // points address with no code
+        (bytes32[] memory ids, uint[] memory ps, address[] memory ss) = _arrs(seller);
+        vm.prank(buyer);
+        m6.batchBuyPhunkFrom{value: PRICE}(ids, ps, ss);
+        assertEq(m6.pendingWithdrawals(seller), PRICE);
+    }
+
+    /// I-3: a gas-burning points contract can't starve a batch (call is gas-capped).
+    function test_audit_gas_burning_points_capped() public {
+        GasBurnerPoints g = new GasBurnerPoints();
+        vm.etch(address(0xBEEF), address(g).code);
+        m6 = EtherPhunksMarketV3_6(payable(_deploy(address(new EtherPhunksMarketV3_6()))));
+        uint n = 20;
+        bytes32[] memory ids = new bytes32[](n); uint[] memory ps = new uint[](n); address[] memory ss = new address[](n);
+        for (uint i; i < n; i++) {
+            ids[i] = keccak256(abi.encode("burn", i)); ps[i] = 1; ss[i] = seller;
+            _deposit(address(m6), seller, ids[i]);
+        }
+        vm.roll(block.number + 6);
+        for (uint i; i < n; i++) { vm.prank(seller); m6.offerPhunkForSale(ids[i], 1); }
+        vm.prank(buyer);
+        m6.batchBuyPhunkFrom{value: n, gas: 16_000_000}(ids, ps, ss);
+        assertEq(m6.pendingWithdrawals(seller), n);
+    }
+
+    /// C-2: an address word with dirty upper bits is rejected, not silently truncated.
+    function test_audit_dirty_address_word_rejected() public {
+        m6 = EtherPhunksMarketV3_6(payable(_deploy(address(new EtherPhunksMarketV3_6()))));
+        bytes32 dirtyTo = bytes32(uint256(1) << 200);   // low 160 bits zero -> would be a public listing
+        vm.prank(seller);
+        (bool ok,) = address(m6).call(abi.encodePacked(PHUNK, LIST_SIG, bytes32(uint256(PRICE)), dirtyTo));
+        assertFalse(ok);
+    }
+
+    /// Accept emits PhunkNoLongerForSale when it cancels a live offer (indexer stays in sync).
+    function test_audit_accept_emits_delist_event() public {
+        _v36();
+        vm.prank(bidder); m6.enterBid{value: 0.2 ether}(PHUNK, seller);
+        vm.expectEmit(true, false, false, false, address(m6));
+        emit PhunkNoLongerForSale(PHUNK);
+        vm.prank(seller); m6.acceptBid(PHUNK, bidder, 0.2 ether);
+    }
+}
+
+contract GasBurnerPoints {
+    function addPoints(address, uint256) external view {
+        while (gasleft() > 5000) {}
     }
 }

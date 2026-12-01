@@ -43,8 +43,14 @@
    ∬  3. Each offer is bound to the deposit it was ∬
    ∬     made on; withdraw / sale / re-deposit    ∬
    ∬     kills it, so stale offers never revive.  ∬
-   ∬  4. Withdrawing an item refunds the standing ∬
-   ∬     (unaccepted) bid on it — no orphans.     ∬
+   ∬  4. Withdrawing an item cancels + refunds the ∬
+   ∬     bid on it, standing OR accepted.          ∬
+   ∬  4b. Accepting a bid cancels the seller's own∬
+   ∬     offer (it never revives on expiry).      ∬
+   ∬  4c. A new deposit clears that depositor's   ∬
+   ∬     pre-upgrade listing (no stale revival).  ∬
+   ∬  4d. Points call skipped if no code and gas  ∬
+   ∬     capped: it can never break a sale.       ∬
    ∬  5. Items under an accepted bid can't be     ∬
    ∬     bought out from under the bidder.        ∬
    ∬  6. Fallback signature paths require exactly ∬
@@ -68,6 +74,8 @@ contract EtherPhunksMarketV3_6 is EtherPhunksMarketV3_5 {
     mapping(address => mapping(bytes32 => Offer)) private _offers;
     /// seller => hash => the escrow deposit block the offer was made against
     mapping(address => mapping(bytes32 => uint256)) private _offerDepositBlock;
+
+    uint256 private constant POINTS_GAS = 150_000;
 
     error OfferNotAvailable(bytes32 phunkId, address seller);
     error UseBatchBuyPhunkFrom();
@@ -143,12 +151,92 @@ contract EtherPhunksMarketV3_6 is EtherPhunksMarketV3_5 {
         emit PhunkOffered(phunkId, price, toAddress);
     }
 
-    /// @dev Every remaining caller (acceptBid, the deposit-and-accept fallback) acts for
-    ///      msg.sender, so this only ever clears the caller's own offer.
+    /// @dev Only ever clears the caller's own offer (V3_1 cleared the hash's single slot).
     function _invalidateListing(bytes32 phunkId) internal override {
-        delete _offers[msg.sender][phunkId];
-        delete _offerDepositBlock[msg.sender][phunkId];
-        _clearLegacyIfOwn(phunkId, msg.sender);
+        _clearOffer(msg.sender, phunkId);
+    }
+
+    function _clearOffer(address seller, bytes32 phunkId) internal {
+        delete _offers[seller][phunkId];
+        delete _offerDepositBlock[seller][phunkId];
+        _clearLegacyIfOwn(phunkId, seller);
+    }
+
+    /// @dev Cancel `seller`'s offer and tell indexers, if one was live.
+    function _delist(address seller, bytes32 phunkId) internal {
+        bool listed = _effectiveOffer(seller, phunkId).isForSale;
+        _clearOffer(seller, phunkId);
+        if (listed) emit PhunkNoLongerForSale(phunkId);
+    }
+
+    // =========================================================
+    // Deposits: a fresh deposit voids the depositor's pre-upgrade listing
+    // =========================================================
+
+    /// @dev Pre-upgrade listings (phunksOfferedForSale) aren't bound to a deposit block. One
+    ///      left behind by an old path (e.g. relist, then the accepted bid confirmed) would
+    ///      otherwise come back at its old price when the same seller deposits the hash again.
+    function _onPotentialEthscriptionDeposit(address previousOwner, bytes calldata userCalldata)
+        internal
+        override
+    {
+        super._onPotentialEthscriptionDeposit(previousOwner, userCalldata);
+        for (uint256 i = 0; i < userCalldata.length / 32; i++) {
+            _clearLegacyIfOwn(bytes32(userCalldata[i * 32:(i + 1) * 32]), previousOwner);
+        }
+    }
+
+    function _onPotentialSingleEthscriptionDeposit(address previousOwner, bytes32 phunkId) internal override {
+        super._onPotentialSingleEthscriptionDeposit(previousOwner, phunkId);
+        _clearLegacyIfOwn(phunkId, previousOwner);
+    }
+
+    // =========================================================
+    // Bids: accepting cancels the seller's own offer
+    // =========================================================
+
+    /// @dev Same checks as V3_2, but always cancels the seller's own offer (V3_2 only cleared
+    ///      the legacy slot, so a V3_6 offer was merely hidden and came back on expiry).
+    function acceptBid(bytes32 phunkId, address bidder, uint256 minValue)
+        external
+        override
+        whenNotPaused
+        nonReentrant
+    {
+        if (userEthscriptionDefinitelyNotStored(msg.sender, phunkId)) {
+            revert EthscriptionNotDeposited();
+        }
+        _accept(msg.sender, phunkId, bidder, minValue);
+    }
+
+    /// @dev Deposit-and-accept fallback path (deposit just recorded in the same call).
+    function _acceptBidFrom(address owner, bytes32 phunkId, address bidder, uint256 minValue) internal override {
+        _accept(owner, phunkId, bidder, minValue);
+    }
+
+    function _accept(address owner, bytes32 phunkId, address bidder, uint256 minValue) internal {
+        Bid storage bid = bids[owner][phunkId];
+        require(bid.hasBid, "No bid");
+        require(bid.bidder == bidder, "Bidder mismatch");
+        require(bid.acceptedBlock == 0, "Already accepted");
+        require(bid.value >= minValue, "Below minValue");
+
+        _delist(owner, phunkId);
+
+        bid.acceptedBlock = block.number;
+        emit BidAccepted(phunkId, owner, bidder, bid.value, block.number);
+    }
+
+    // =========================================================
+    // Points: can never break a sale
+    // =========================================================
+
+    /// @dev A codeless pointsAddress made the try/catch itself revert (extcodesize check), and an
+    ///      expensive one could starve a batch via 63/64. Skip / cap instead.
+    function _addPoints(address owner, uint256 amount) internal override {
+        address p = pointsAddress;
+        if (p.code.length == 0) return;
+        try IPoints(p).addPoints{gas: POINTS_GAS}(owner, amount) {} catch {}
     }
 
     function _clearLegacyIfOwn(bytes32 phunkId, address seller) internal {
@@ -160,7 +248,7 @@ contract EtherPhunksMarketV3_6 is EtherPhunksMarketV3_5 {
         if (userEthscriptionDefinitelyNotStored(msg.sender, phunkId)) {
             revert EthscriptionNotDeposited();
         }
-        _invalidateListing(phunkId);
+        _clearOffer(msg.sender, phunkId);
         emit PhunkNoLongerForSale(phunkId);
     }
 
@@ -239,20 +327,24 @@ contract EtherPhunksMarketV3_6 is EtherPhunksMarketV3_5 {
     // Withdrawing
     // =========================================================
 
-    /// @dev Clears only the caller's own offer, and refunds a standing (not yet accepted)
-    ///      bid made against the caller for this item — once it leaves escrow that bid can
-    ///      never be filled. Accepted bids keep their own path (confirm refunds / expiry).
+    /// @dev Clears only the caller's own offer and cancels + refunds the bid made against the
+    ///      caller for this item, accepted or not. An accepted bid left alive here could later
+    ///      be confirmed against a fresh deposit of the same item at the old bid price.
     function withdrawPhunk(bytes32 phunkId) public override {
         if (userEthscriptionDefinitelyNotStored(msg.sender, phunkId)) {
             revert EthscriptionNotDeposited();
         }
 
-        bool listed = _effectiveOffer(msg.sender, phunkId).isForSale;
         withdrawEthscription(phunkId);
-        _invalidateListing(phunkId);
-        if (listed) emit PhunkNoLongerForSale(phunkId);
+        _delist(msg.sender, phunkId);
 
-        _refundStandingBidOnSale(phunkId, msg.sender);
+        Bid memory bid = bids[msg.sender][phunkId];
+        if (bid.hasBid) {
+            delete bids[msg.sender][phunkId];
+            pendingWithdrawals[bid.bidder] += bid.value;
+            if (bid.acceptedBlock == 0) emit BidWithdrawn(phunkId, msg.sender, bid.bidder, bid.value);
+            else emit BidRefunded(phunkId, msg.sender, bid.bidder, bid.value);
+        }
     }
 
     // =========================================================
@@ -284,9 +376,11 @@ contract EtherPhunksMarketV3_6 is EtherPhunksMarketV3_5 {
 
             if (signature == DEPOSIT_AND_ACCEPT_BID_SIGNATURE) {
                 // word2 = bidder, word3 = minValue
+                if (uint256(word2) >> 160 != 0) revert BadCalldataLength();   // dirty address word
                 _acceptBidFrom(msg.sender, phunkId, address(uint160(uint256(word2))), uint256(word3));
             } else if (word3 != 0x0) {
                 // word2 = price, word3 = onlySellTo
+                if (uint256(word3) >> 160 != 0) revert BadCalldataLength();   // dirty address word
                 _list(phunkId, uint256(word2), address(uint160(uint256(word3))));
             } else {
                 _list(phunkId, uint256(word2), address(0));

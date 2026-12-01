@@ -662,19 +662,29 @@ export class EthscriptionsService {
     );
     if (!trackedSlugs.has((phunk.slug || '').toLowerCase())) return;
 
-    // Our market (V3_6+) keeps one offer per (seller, hash): anyone can "deposit" any hash
-    // (ESIP-2), but a fake depositor's listing/delisting/sale only ever touches its OWN slot,
-    // never the real depositor's. So events from anyone other than the real depositor
-    // (phunk.prevOwner) must not change the real listing in our DB.
-    const perSellerMarket = !!marketAddressL1 && log.address?.toLowerCase() === marketAddressL1;
-    const realDepositor = (phunk.prevOwner || '').toLowerCase();
+    // Our market from V3_6 on keeps one offer per (seller, hash). Anyone can "deposit" any hash
+    // (ESIP-2), so market events can come from fake depositors; they only ever touch the faker's
+    // own slot on-chain and must not change our DB. Each event is validated against what the
+    // PROTOCOL recorded: `phunk` is read after this tx's ESIP transfers were applied.
+    //   escrowedHere  item is held by our market right now
+    //   realHolder    who really holds it: the depositor (prevOwner) if escrowed, else the owner
+    // On from the upgrade block (Render env MARKET_V36_FROM_BLOCK), so history from before the
+    // upgrade (one offer slot per hash) keeps the old rules.
+    const v36From = Number(process.env.MARKET_V36_FROM_BLOCK || 0);
+    const perSellerMarket = v36From > 0
+      && !!marketAddressL1
+      && log.address?.toLowerCase() === marketAddressL1
+      && Number(txn.blockNumber) >= v36From;
+    const lc = (a?: string | null) => (a || '').toLowerCase();
+    const escrowedHere = lc(phunk.owner) === marketAddressL1;
+    const realHolder = escrowedHere ? lc(phunk.prevOwner) : lc(phunk.owner);
 
     if (eventName === 'PhunkBought') {
       const { phunkId: hashId, fromAddress, toAddress, value } = args;
 
-      // A sale of a fake depositor's own offer (only possible by calling the contract directly
-      // and naming that seller) moves nothing under the protocol and leaves the real listing.
-      if (perSellerMarket && (fromAddress || '').toLowerCase() !== realDepositor) return;
+      // Real sale <=> the protocol actually moved the item to the buyer. A "sale" of a fake
+      // depositor's own offer emits an invalid transfer, so the owner is still the market.
+      if (perSellerMarket && lc(phunk.owner) !== lc(toAddress)) return;
 
       // Remove listing (may already be removed by PhunkNoLongerForSale in the same tx)
       await this.storageSvc.removeListing(hashId);
@@ -697,13 +707,18 @@ export class EthscriptionsService {
     if (eventName === 'PhunkNoLongerForSale') {
       const { phunkId: hashId } = args;
 
-      // Fake depositor clearing its own slot: the real listing is untouched on-chain.
-      if (perSellerMarket && (txn.from || '').toLowerCase() !== realDepositor) return;
+      // Real delist <=> the depositor delisted/accepted while escrowed, or really withdrew
+      // (item now back with the sender). A fake depositor clearing its own slot matches neither.
+      if (perSellerMarket) {
+        const byDepositor = escrowedHere && lc(txn.from) === lc(phunk.prevOwner);
+        const realWithdraw = !escrowedHere && lc(phunk.owner) === lc(txn.from);
+        if (!byDepositor && !realWithdraw) return;
+      }
 
       const removedListing = await this.storageSvc.removeListing(hashId);
       if (!removedListing) return;
 
-      if (txn.from === phunk.prevOwner) {
+      if (lc(txn.from) === lc(phunk.prevOwner)) {
         return {
           txId: txn.hash + log.logIndex,
           type: eventName,
@@ -723,6 +738,8 @@ export class EthscriptionsService {
     // ─── V3_2 bid events ─────────────────────────────────────────
     if (eventName === 'BidEntered') {
       const { phunkId: hashId, owner, bidder, value } = args;
+      // Only bids against whoever really holds the item replace the bid row.
+      if (perSellerMarket && lc(owner) !== realHolder) return;
       await this.storageSvc.createBid(txn, createdAt, hashId, bidder, value, owner);
       return {
         txId: txn.hash + log.logIndex,
@@ -741,7 +758,8 @@ export class EthscriptionsService {
 
     if (eventName === 'BidWithdrawn' || eventName === 'BidRefunded') {
       const { phunkId: hashId, owner, bidder, value } = args;
-      await this.storageSvc.removeBid(hashId);
+      // Only the row keyed to this event's owner (a faker's bid events can't remove the real one).
+      await this.storageSvc.removeBid(hashId, perSellerMarket ? owner : undefined);
       return {
         txId: txn.hash + log.logIndex,
         type: eventName,
@@ -759,10 +777,12 @@ export class EthscriptionsService {
 
     if (eventName === 'BidAccepted') {
       const { phunkId: hashId, owner, bidder, value, acceptedBlock } = args;
+      // A fake depositor accepting a bid against itself must not hide the real listing.
+      if (perSellerMarket && lc(owner) !== realHolder) return;
       // Listing auto-invalidated in the same tx by acceptBid; mirror that here.
       await this.storageSvc.removeListing(hashId);
       // Stamp the acceptedBlock so the UI / activity feed knows the 5-block confirm cooldown is running.
-      await this.storageSvc.setBidAccepted(hashId, Number(acceptedBlock));
+      await this.storageSvc.setBidAccepted(hashId, Number(acceptedBlock), perSellerMarket ? owner : undefined);
       return {
         txId: txn.hash + log.logIndex,
         type: eventName,
@@ -780,7 +800,9 @@ export class EthscriptionsService {
 
     if (eventName === 'BidConfirmed') {
       const { phunkId: hashId, owner, bidder, value } = args;
-      await this.storageSvc.removeBid(hashId);
+      await this.storageSvc.removeBid(hashId, perSellerMarket ? owner : undefined);
+      // Real sale-by-bid <=> the protocol moved the item to the bidder.
+      if (perSellerMarket && lc(phunk.owner) !== lc(bidder)) return;
       return {
         txId: txn.hash + log.logIndex,
         type: eventName,
@@ -805,6 +827,14 @@ export class EthscriptionsService {
       // Note: for the OG market (DystoLabz), the transfer event fires before
       // PhunkOffered in the same tx, so prevOwner becomes the market contract.
       // Accept the listing if prevOwner is the market contract (item was just escrowed).
+      // V3_6: valid only if the item is escrowed here and the real depositor listed it. A fake
+      // depositor's offer sits in its own slot on-chain and must not appear on the site.
+      if (perSellerMarket) {
+        if (!(escrowedHere && lc(txn.from) === lc(phunk.prevOwner))) {
+          Logger.warn(`Ignored listing by non-depositor ${txn.from} for ${hashId}`);
+          return;
+        }
+      } else {
       const isEscrowedInMarket = marketAddressesL1.has(phunk.prevOwner?.toLowerCase());
       if (phunk.prevOwner && (phunk.prevOwner !== txn.from) && !isEscrowedInMarket) {
 
@@ -817,10 +847,10 @@ export class EthscriptionsService {
         );
 
         // On markets with ONE offer slot per hash (the OG market, and ours before V3_6) this
-        // listing overwrote the real one on-chain, so drop it from the DB. On our per-seller
-        // market it landed in the faker's own slot and the real listing still stands.
-        if (!perSellerMarket) await this.storageSvc.removeListing(hashId);
+        // listing overwrote the real one on-chain, so drop it from the DB.
+        await this.storageSvc.removeListing(hashId);
         return;
+      }
       }
 
       // console.log({ hashId, toAddress, minValue });
