@@ -102,6 +102,18 @@ contract EthsMarketV3_6Test is Test {
         m6.batchBuyPhunkFrom{value: PRICE}(ids, ps, ss);
     }
 
+    function test_V3_6_single_buyPhunkFrom() public {
+        _v36();
+        vm.prank(attacker);
+        m6.offerPhunkForSale(PHUNK, 1 wei);                  // fake listing, ignored
+        vm.prank(buyer); vm.expectRevert("Incorrect Ether amount");
+        m6.buyPhunkFrom{value: PRICE + 1}(PHUNK, PRICE, seller);
+        vm.prank(buyer);
+        m6.buyPhunkFrom{value: PRICE}(PHUNK, PRICE, seller);
+        assertEq(m6.pendingWithdrawals(seller), PRICE);
+        assertFalse(_forSale(seller));
+    }
+
     function test_V3_6_old_batchBuyPhunk_retired() public {
         _v36();
         (bytes32[] memory ids, uint[] memory ps,) = _arrs(seller);

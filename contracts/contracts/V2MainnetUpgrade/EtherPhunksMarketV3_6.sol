@@ -173,6 +173,19 @@ contract EtherPhunksMarketV3_6 is EtherPhunksMarketV3_5 {
         revert UseBatchBuyPhunkFrom();
     }
 
+    /// @notice Buy one item from `seller` (the depositor shown as previous_owner by
+    ///         api.ethscriptions.com). Send exactly `minSalePriceInWei`. Easiest form for
+    ///         buying straight from Etherscan.
+    function buyPhunkFrom(bytes32 phunkId, uint minSalePriceInWei, address seller)
+        external
+        payable
+        whenNotPaused
+        nonReentrant
+    {
+        _buyFrom(phunkId, minSalePriceInWei, seller);
+        require(msg.value == minSalePriceInWei, "Incorrect Ether amount");
+    }
+
     function batchBuyPhunkFrom(
         bytes32[] calldata phunkIds,
         uint[] calldata minSalePricesInWei,
