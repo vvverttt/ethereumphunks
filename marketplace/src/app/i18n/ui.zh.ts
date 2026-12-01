@@ -524,7 +524,7 @@ export const UI_ZH: Record<string, string> = {
   a721Contract: "拍卖合约",
   a721EnterAmount: "请输入出价金额",
   // Buy-safely notice on escrowed Ethscription listings (2026-12-01 audit)
-  buySafeTitle: "安全购买",
+  buySafeTitle: "详情",
   buySafeHash: "哈希",
   buySafeSeller: "卖家",
   buySafeCreator: "创作者",

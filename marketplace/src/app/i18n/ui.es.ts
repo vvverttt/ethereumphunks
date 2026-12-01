@@ -524,7 +524,7 @@ export const UI_ES: Record<string, string> = {
   a721Contract: "Contrato de subastas",
   a721EnterAmount: "Escribe el monto de la oferta",
   // Buy-safely notice on escrowed Ethscription listings (2026-12-01 audit)
-  buySafeTitle: "Compra segura",
+  buySafeTitle: "Detalles",
   buySafeHash: "Hash",
   buySafeSeller: "Vendedor",
   buySafeCreator: "Creador",

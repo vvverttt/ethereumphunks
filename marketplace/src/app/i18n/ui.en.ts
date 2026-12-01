@@ -520,7 +520,7 @@ export const UI_EN: Record<string, string> = {
   a721Contract: "Auction contract",
   a721EnterAmount: "Enter a bid amount",
   // Buy-safely notice on escrowed Ethscription listings (2026-12-01 audit)
-  buySafeTitle: "Buying safely",
+  buySafeTitle: "Details",
   buySafeHash: "Hash",
   buySafeSeller: "Seller",
   buySafeCreator: "Creator",

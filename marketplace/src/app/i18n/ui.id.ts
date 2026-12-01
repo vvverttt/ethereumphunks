@@ -518,7 +518,7 @@ export const UI_ID: Record<string, string> = {
   a721Contract: "Kontrak lelang",
   a721EnterAmount: "Masukkan jumlah tawaran",
   // Buy-safely notice on escrowed Ethscription listings (2026-12-01 audit)
-  buySafeTitle: "Membeli dengan aman",
+  buySafeTitle: "Detail",
   buySafeHash: "Hash",
   buySafeSeller: "Penjual",
   buySafeCreator: "Pembuat",

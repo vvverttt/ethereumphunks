@@ -525,7 +525,7 @@ export const UI_JA: Record<string, string> = {
   a721Contract: "オークションコントラクト",
   a721EnterAmount: "入札額を入力してください",
   // Buy-safely notice on escrowed Ethscription listings (2026-12-01 audit)
-  buySafeTitle: "安全な購入のために",
+  buySafeTitle: "詳細",
   buySafeHash: "ハッシュ",
   buySafeSeller: "出品者",
   buySafeCreator: "クリエイター",
