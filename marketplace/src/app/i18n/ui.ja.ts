@@ -524,4 +524,12 @@ export const UI_JA: Record<string, string> = {
   a721NoSale: "入札なし",
   a721Contract: "オークションコントラクト",
   a721EnterAmount: "入札額を入力してください",
+  // Buy-safely notice on escrowed Ethscription listings (2026-12-01 audit)
+  buySafeTitle: "安全な購入のために",
+  buySafeHash: "ハッシュ",
+  buySafeSeller: "出品者",
+  buySafeCreator: "クリエイター",
+  buySafeMarket: "保管先",
+  buySafeWarn: "ここに表示されている出品者からのみ購入してください。このアイテムの代金を直接支払うよう求めたり、別のアドレスからEtherscanで購入するよう求めたりする人は詐欺です。",
+  buySafeOgWarn: "このアイテムはオリジナルのEtherPhunksマーケットに出品されており、フロントランニングボットから購入を守ることができません。購入する場合は、MEV Blocker（mevblocker.io）などのプライベートRPC経由でトランザクションを送信してください。",
 };

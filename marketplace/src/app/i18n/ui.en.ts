@@ -519,4 +519,12 @@ export const UI_EN: Record<string, string> = {
   a721NoSale: "No bids",
   a721Contract: "Auction contract",
   a721EnterAmount: "Enter a bid amount",
+  // Buy-safely notice on escrowed Ethscription listings (2026-12-01 audit)
+  buySafeTitle: "Buying safely",
+  buySafeHash: "Hash",
+  buySafeSeller: "Seller",
+  buySafeCreator: "Creator",
+  buySafeMarket: "Held by",
+  buySafeWarn: "Only buy from the seller shown here. Anyone asking you to pay them for this item directly, or to buy it on Etherscan from a different address, is scamming you.",
+  buySafeOgWarn: "This item is listed on the original EtherPhunks market, which cannot protect a purchase from front-running bots. If you buy it, send the transaction through a private RPC such as MEV Blocker (mevblocker.io).",
 };

@@ -141,6 +141,47 @@ export const EtherPhunksMarketV3ABI = [
     stateMutability: 'payable',
     type: 'function',
   },
+  // V3_6 custom errors (so viem decodes reverts into readable names).
+  { inputs: [{ internalType: 'bytes32', name: 'phunkId', type: 'bytes32' }, { internalType: 'address', name: 'seller', type: 'address' }], name: 'OfferNotAvailable', type: 'error' },
+  { inputs: [], name: 'UseBatchBuyPhunkFrom', type: 'error' },
+  { inputs: [], name: 'BadCalldataLength', type: 'error' },
+  { inputs: [], name: 'EthscriptionNotDeposited', type: 'error' },
+  // V3_6: seller-named buy (reverts OfferNotAvailable unless that seller has a live offer).
+  {
+    inputs: [
+      { internalType: 'bytes32[]', name: 'phunkIds', type: 'bytes32[]' },
+      { internalType: 'uint256[]', name: 'minSalePricesInWei', type: 'uint256[]' },
+      { internalType: 'address[]', name: 'sellers', type: 'address[]' },
+    ],
+    name: 'batchBuyPhunkFrom',
+    outputs: [],
+    stateMutability: 'payable',
+    type: 'function',
+  },
+  // V3_6: offers are per (seller, hash). Same field order as phunksOfferedForSale.
+  {
+    inputs: [
+      { internalType: 'address', name: 'seller', type: 'address' },
+      { internalType: 'bytes32', name: 'phunkId', type: 'bytes32' },
+    ],
+    name: 'getOffer',
+    outputs: [
+      { internalType: 'bool', name: 'isForSale', type: 'bool' },
+      { internalType: 'bytes32', name: 'id', type: 'bytes32' },
+      { internalType: 'address', name: 'offerSeller', type: 'address' },
+      { internalType: 'uint256', name: 'minValue', type: 'uint256' },
+      { internalType: 'address', name: 'onlySellTo', type: 'address' },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'supportsBatchBuyFrom',
+    outputs: [{ internalType: 'bool', name: '', type: 'bool' }],
+    stateMutability: 'pure',
+    type: 'function',
+  },
   {
     inputs: [
       { internalType: 'bytes32[]', name: 'phunkIds', type: 'bytes32[]' },

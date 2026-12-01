@@ -37,7 +37,7 @@ import { PublicClient, TransactionReceipt, WatchBlockNumberReturnType, createPub
 import { selectIsBanned } from '@/state/selectors/app-state.selectors';
 // Keyless public endpoints. The keyed Alchemy/Ankr endpoints sit behind our own /rpc proxy
 // (environment.rpcHttpProvider) so no key ships in the bundle.
-const PUBLIC_RPCS = ['https://eth.drpc.org', 'https://rpc.mevblocker.io', 'https://1rpc.io/eth', 'https://eth.llamarpc.com'];
+const PUBLIC_RPCS = ['https://eth.drpc.org', 'https://rpc.mevblocker.io', 'https://1rpc.io/eth'];
 /** each url once, in order: several env slots can point at the same proxy */
 const uniqueUrls = (urls: string[]) => [...new Set(urls.filter(Boolean))];
 
@@ -958,11 +958,20 @@ export class Web3Service {
   ): Promise<string | undefined> {
     const weiValue = this.ethToWei(value);
 
-    // Old market (V2_1) uses keccak256 of the unpadded string; new market uses raw ASCII bytes
-    const rawSig = toHex(stringToBytes('DEPOSIT_AND_LIST_SIGNATURE'), { size: 32 });
-    const sig = this.isOldMarketAddress(contractAddress)
-      ? keccak256(toHex(stringToBytes('DEPOSIT_AND_LIST_SIGNATURE')))
-      : rawSig;
+    // The OG market (0xd341…, V2_1) has NO deposit-and-list path (neither signature is in its
+    // bytecode): the 4-word call was read as a bulk deposit of 4 "hashes", escrowing the item
+    // without listing it. Deposit first, then list in a second tx.
+    if (this.isOldMarketAddress(contractAddress)) {
+      const depositHash = await this.batchTransferPhunks([hashId], contractAddress);
+      if (!depositHash) return undefined;
+      await this.pollReceipt(depositHash);
+      return await this.offerPhunkForSale(hashId, value, toAddress, contractAddress);
+    }
+
+    // Our market compares against keccak256("DEPOSIT_AND_LIST_SIGNATURE") (verified in the
+    // deployed bytecode). The raw-ASCII word used before made the call a bulk deposit, so the
+    // item was escrowed but never listed.
+    const sig = keccak256(toHex(stringToBytes('DEPOSIT_AND_LIST_SIGNATURE')));
     const bytes32Value = weiValue.toString(16).padStart(64, '0');
     toAddress = toAddress.toLowerCase().replace('0x', '').padStart(64, '0');
 
@@ -1232,6 +1241,8 @@ export class Web3Service {
 
     const hashIds = [];
     const minSalePricesInWei = [];
+    const sellers: string[] = [];
+    let priceChanged = false;
 
     let total = BigInt(0);
 
@@ -1249,6 +1260,7 @@ export class Web3Service {
       const stored = entry.stored;
       const listed = entry[0];
       const listedBy = entry[2];
+      const onchainPrice = entry[3] !== undefined ? BigInt(entry[3]) : null;
 
       if (
         !phunk.listing ||
@@ -1258,12 +1270,36 @@ export class Web3Service {
         phunk.prevOwner?.toLowerCase() === address?.toLowerCase()
       ) continue;
 
+      // The price shown came from our DB; only buy if the contract agrees (seller may have
+      // changed it). Never send a price the buyer didn't see.
+      if (onchainPrice !== null && onchainPrice !== BigInt(phunk.listing.minValue)) {
+        priceChanged = true;
+        continue;
+      }
+
       hashIds.push(phunk.hashId);
       minSalePricesInWei.push(BigInt(phunk.listing.minValue));
+      sellers.push(listedBy);
       total += BigInt(phunk.listing.minValue);
     }
 
-    if (!hashIds.length || !minSalePricesInWei.length) throw new Error('No phunks selected');
+    if (!hashIds.length || !minSalePricesInWei.length) {
+      throw new Error(priceChanged ? 'Listing price changed, please refresh' : 'No phunks selected');
+    }
+    // ~40k gas per item; 300 keeps a sweep well under the 16.7M per-tx gas cap.
+    if (hashIds.length > 300) throw new Error('Too many items in one sweep (max 300)');
+
+    // V3_6+: name the seller we just verified, so a listing swapped in front of this tx
+    // (fake-deposit front-run) reverts instead of paying the wrong address.
+    if (await this.marketSupportsBatchBuyFrom(contractAddress)) {
+      return this._writeMarketContractAt(
+        contractAddress,
+        'batchBuyPhunkFrom',
+        [hashIds, minSalePricesInWei, sellers],
+        total as any,
+        EtherPhunksMarketV3ABI as any
+      );
+    }
 
     return this._writeMarketContractAt(
       contractAddress,
@@ -1271,6 +1307,32 @@ export class Web3Service {
       [hashIds, minSalePricesInWei],
       total as any
     );
+  }
+
+  /** True once the ethscriptions market runs V3_6 (per-seller offers, seller-named buys).
+   *  Legacy markets → false. A true answer is cached (it never goes back); false is re-checked
+   *  after a minute so the site switches over soon after the proxy upgrade. */
+  private batchBuyFromCache = new Map<string, { v: boolean; at: number }>();
+  private async marketSupportsBatchBuyFrom(market: string): Promise<boolean> {
+    if (this.isOldMarketAddress(market)) return false;   // OG market never upgrades to V3_6
+    const key = market.toLowerCase();
+    const hit = this.batchBuyFromCache.get(key);
+    if (hit && (hit.v || Date.now() - hit.at < 60_000)) return hit.v;
+    let v = false;
+    try {
+      v = await this.l1DedicatedClient.readContract({ address: market as `0x${string}`, abi: EtherPhunksMarketV3ABI as any, functionName: 'supportsBatchBuyFrom' }) as boolean;
+    } catch { v = false; }
+    this.batchBuyFromCache.set(key, { v, at: Date.now() });
+    return v;
+  }
+
+  /** Read call for the listing a given depositor has open. V3_6: that seller's own offer
+   *  (getOffer); before: the single per-hash slot. Both return the same tuple order. */
+  private async listingCall(market: string, seller: string, hashId: string, perSeller?: boolean): Promise<any> {
+    const useGetOffer = perSeller ?? await this.marketSupportsBatchBuyFrom(market);
+    return useGetOffer
+      ? { address: market as `0x${string}`, abi: EtherPhunksMarketV3ABI as any, functionName: 'getOffer', args: [seller as `0x${string}`, hashId as `0x${string}`] }
+      : { address: market as `0x${string}`, abi: EtherPhunksMarketABI as any, functionName: 'phunksOfferedForSale', args: [hashId as `0x${string}`] };
   }
 
   /**
@@ -1474,11 +1536,7 @@ export class Web3Service {
         functionName: 'userEthscriptionPossiblyStored',
         args: [prevOwner as `0x${string}`, hashId as `0x${string}`],
       },
-      {
-        ...contract,
-        functionName: 'phunksOfferedForSale',
-        args: [hashId as `0x${string}`],
-      }]
+      await this.listingCall(contractAddress, prevOwner, hashId)]
     });
     return multicall;
   }
@@ -1518,17 +1576,15 @@ export class Web3Service {
     }
 
     const calls: any[] = [];
+    const perSeller = await this.marketSupportsBatchBuyFrom(contractAddress);
+    phunks = phunks.filter((p) => !!p.prevOwner);   // no depositor -> nothing to buy, and getOffer would throw
     for (const phunk of phunks) {
       calls.push({
         ...contract,
         functionName: 'userEthscriptionPossiblyStored',
         args: [phunk.prevOwner as `0x${string}`, phunk.hashId as `0x${string}`],
       });
-      calls.push({
-        ...contract,
-        functionName: 'phunksOfferedForSale',
-        args: [phunk.hashId as `0x${string}`],
-      });
+      calls.push(await this.listingCall(contractAddress, phunk.prevOwner || '', phunk.hashId, perSeller));
     }
 
     const res = await this.l1Client.multicall({ contracts: calls });
@@ -1785,7 +1841,12 @@ export class Web3Service {
         const client = clients[idx++ % clients.length];
         try {
           const receipt = await client.getTransactionReceipt({ hash: hash as `0x${string}` });
-          if (receipt) { resolve(receipt); return; }
+          if (receipt) {
+            // A mined-but-reverted tx is a failure, not a success (it was shown as "complete").
+            if (receipt.status === 'reverted') { reject(new Error('Transaction reverted on-chain')); return; }
+            resolve(receipt);
+            return;
+          }
         } catch {}
         setTimeout(poll, 5_000);
       };

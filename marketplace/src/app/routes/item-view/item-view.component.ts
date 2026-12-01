@@ -1032,9 +1032,14 @@ export class ItemViewComponent {
     }
   }
 
+  /** Locks the buy button from click until the tx is mined or fails (no double submit). */
+  buyPending = signal(false);
+
   async buyPhunk(phunk: Phunk): Promise<void> {
     const hashId = phunk.hashId;
     if (!hashId) throw new Error('Invalid hashId');
+    if (this.buyPending()) return;
+    this.buyPending.set(true);
 
     const value = phunk.listing?.minValue;
 
@@ -1093,6 +1098,7 @@ export class ItemViewComponent {
         detail: err,
       };
     } finally {
+      this.buyPending.set(false);
       this.store.dispatch(upsertNotification({ notification }));
     }
   }

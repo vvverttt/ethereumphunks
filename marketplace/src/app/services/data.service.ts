@@ -746,14 +746,20 @@ export class DataService {
         }
         return result;
       }),
-      // ERC-721 collections: their auction bids live in the ERC-721 auction house's own table
-      // (auctionBids721), not in events, so the All / Bids / Auction filters add them here.
+      // ERC-721 collections: their auction bids and wins live in the ERC-721 auction house's own
+      // tables (auctionBids721, auctions721), not in events, so All / Bids / Auction / Won add them here.
       switchMap((result: Event[] | undefined) => {
-        const withBids = isBidsFilter || type === 'AuctionBid' || !type || type === 'All';
+        const withBids = isBidsFilter || type === 'AuctionBid' || !type || type === 'All' || isWonFilter;
         if (!withBids || !isErc721c(slug)) return of(result as Event[]);
-        return from(this.fetchAuction721BidEvents(slug)).pipe(
-          map((bids) => {
-            const rows = result ?? [];
+        return from(this.fetchAuction721Events(slug)).pipe(
+          map((extra) => {
+            // the win replaces the plain "Transferred to <winner>" row of the same settle transaction
+            // (house -> winner, same piece, same block time; fetch_events rows carry no tx hash)
+            const winKey = (e: any) => `${e.tokenId}|${String(e.to).toLowerCase()}|${new Date(e.blockTimestamp).getTime()}`;
+            const wins = new Set(extra.filter((e: any) => e.type === 'AuctionSettled').map(winKey));
+            const rows = (result ?? []).filter((e: any) => !(e.type === 'transfer' && wins.has(winKey(e))));
+            const bids = extra.filter((e: any) =>
+              isWonFilter ? e.type === 'AuctionSettled' : (isBidsFilter ? e.type === 'AuctionBid' : true));
             const ts = (e: any) => new Date(e.blockTimestamp).getTime();
             let keep = bids;
             // All is paged by 48: each page takes the bids that fall in its own time span (the
@@ -788,18 +794,30 @@ export class DataService {
     return result$;
   }
 
-  /** ERC-721 auction bids for one collection, shaped like rows from fetch_events. */
-  private async fetchAuction721BidEvents(slug: string): Promise<Event[]> {
+  /** ERC-721 auction bids and wins for one collection, shaped like rows from fetch_events. */
+  private async fetchAuction721Events(slug: string): Promise<Event[]> {
     const contract = ERC721C_CONTRACTS[slug]?.toLowerCase();
     if (!contract) return [];
-    const { data: bids, error } = await supabase
-      .from('auctionBids721' + this.suffix)
-      .select('tokenId,bidder,amount,txHash,logIndex,createdAt')
-      .eq('collection', contract)
-      .order('createdAt', { ascending: false })
-      .limit(500);
-    if (error || !bids?.length) return [];
-    const ids = [...new Set(bids.map((b: any) => Number(b.tokenId)))];
+    const [{ data: bidRows, error }, { data: wonRows }] = await Promise.all([
+      supabase
+        .from('auctionBids721' + this.suffix)
+        .select('tokenId,bidder,amount,txHash,logIndex,createdAt')
+        .eq('collection', contract)
+        .order('createdAt', { ascending: false })
+        .limit(500),
+      supabase
+        .from('auctions721' + this.suffix)
+        .select('auctionId,tokenId,winner,amount,settledTx,settledAt')
+        .eq('collection', contract)
+        .eq('settled', true)
+        .eq('outcome', 'sold')
+        .order('settledAt', { ascending: false })
+        .limit(500),
+    ]);
+    const bids = error ? [] : (bidRows ?? []);
+    const wins = (wonRows ?? []).filter((w: any) => w.winner && w.settledTx);
+    if (!bids.length && !wins.length) return [];
+    const ids = [...new Set([...bids, ...wins].map((b: any) => Number(b.tokenId)))];
     const { data: items } = await supabase
       .from('ethscriptions' + this.suffix)
       .select('hashId,tokenId,sha')
@@ -807,7 +825,23 @@ export class DataService {
       .in('tokenId', ids);
     const byId = new Map((items ?? []).map((i: any) => [Number(i.tokenId), i]));
     const house = '0xE3C8d1cf63456535Ad41E47932AF1Fe1708E84C2'.toLowerCase(); // V67AuctionHouse
-    return bids.map((b: any) => {
+    const won = wins.map((w: any) => {
+      const item = byId.get(Number(w.tokenId));
+      return {
+        hashId: item?.hashId ?? '',
+        sha: item?.sha ?? '',
+        slug,
+        tokenId: Number(w.tokenId),
+        type: 'AuctionSettled',
+        from: house,
+        to: String(w.winner).toLowerCase(),
+        value: BigInt(w.amount ?? 0).toString(),
+        txHash: w.settledTx,
+        txId: `${w.settledTx}-auction721-won-${w.auctionId}`,
+        blockTimestamp: w.settledAt,
+      } as unknown as Event;
+    });
+    return [...won, ...bids.map((b: any) => {
       const item = byId.get(Number(b.tokenId));
       return {
         hashId: item?.hashId ?? '',
@@ -822,7 +856,7 @@ export class DataService {
         txId: `${b.txHash}-auction721-bid-${b.logIndex}`,
         blockTimestamp: b.createdAt,
       } as unknown as Event;
-    }).filter((e: any) => !!e.hashId);
+    })].filter((e: any) => !!e.hashId);
   }
 
   /**

@@ -523,4 +523,12 @@ export const UI_ZH: Record<string, string> = {
   a721NoSale: "无人出价",
   a721Contract: "拍卖合约",
   a721EnterAmount: "请输入出价金额",
+  // Buy-safely notice on escrowed Ethscription listings (2026-12-01 audit)
+  buySafeTitle: "安全购买",
+  buySafeHash: "哈希",
+  buySafeSeller: "卖家",
+  buySafeCreator: "创作者",
+  buySafeMarket: "托管方",
+  buySafeWarn: "请只从这里显示的卖家处购买。任何要求你直接付款给他们，或让你在 Etherscan 上从其他地址购买此物品的人，都是骗子。",
+  buySafeOgWarn: "此物品挂单在原版 EtherPhunks 市场，该市场无法保护购买免受抢跑机器人攻击。如果要购买，请通过 MEV Blocker（mevblocker.io）等私有 RPC 发送交易。",
 };

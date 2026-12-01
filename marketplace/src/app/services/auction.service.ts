@@ -29,7 +29,6 @@ const logsClient = createPublicClient({
     http('https://eth.drpc.org'),
     http('https://rpc.mevblocker.io'),
     http('https://1rpc.io/eth'),
-    http('https://eth.llamarpc.com'),
   ], { rank: false, retryCount: 0 }),
 });
 

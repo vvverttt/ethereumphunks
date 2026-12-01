@@ -109,6 +109,31 @@
                 }
               </div>
 
+              <!-- Buy-safely notice (escrowed Ethscription listings). The escrow can't tell a real
+                   deposit from a fake one (ESIP-2), so a scammer can list an item they don't own and
+                   ask a buyer to pay them directly. Show the real hash + seller to check against. -->
+              @if (phunk.isEscrowed && phunk.listing && !(phunk.slug && erc721cContracts[phunk.slug])) {
+                <div class="buy-safely">
+                  <div class="buy-safely-title">{{ t('buySafeTitle') }}</div>
+                  <dl>
+                    <dt>{{ t('buySafeHash') }}</dt>
+                    <dd><a [href]="externalMarketUrl + '/ethscriptions/' + phunk.hashId" target="_blank" rel="noopener noreferrer">{{ phunk.hashId }}</a></dd>
+                    <dt>{{ t('buySafeSeller') }}</dt>
+                    <dd><a [href]="explorerUrl + '/address/' + phunk.prevOwner" target="_blank" rel="noopener noreferrer">{{ phunk.prevOwner }}</a></dd>
+                    @if (phunk.creator) {
+                      <dt>{{ t('buySafeCreator') }}</dt>
+                      <dd><a [href]="explorerUrl + '/address/' + phunk.creator" target="_blank" rel="noopener noreferrer">{{ phunk.creator }}</a></dd>
+                    }
+                    <dt>{{ t('buySafeMarket') }}</dt>
+                    <dd><a [href]="explorerUrl + '/address/' + phunk.owner" target="_blank" rel="noopener noreferrer">{{ phunk.owner }}</a></dd>
+                  </dl>
+                  <p>{{ t('buySafeWarn') }}</p>
+                  @if (isOnOldMarket(phunk)) {
+                    <p class="buy-safely-og">{{ t('buySafeOgWarn') }}</p>
+                  }
+                </div>
+              }
+
               <!-- Actions -->
               <div
                 class="actions-wrapper"
@@ -133,7 +158,7 @@
                           (owner | lowercase) !== (address | lowercase)
                           ))
                           ) {
-                          <button class="buy" (click)="buyPhunk(phunk)">
+                          <button class="buy" [disabled]="buyPending()" (click)="buyPhunk(phunk)">
                             <span>{{ t('buy') }}</span>
                             <ng-container *ngTemplateOutlet="pending; context:{ $implicit: 'buyPhunk' }" />
                           </button>

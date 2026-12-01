@@ -517,4 +517,12 @@ export const UI_ID: Record<string, string> = {
   a721NoSale: "Tanpa tawaran",
   a721Contract: "Kontrak lelang",
   a721EnterAmount: "Masukkan jumlah tawaran",
+  // Buy-safely notice on escrowed Ethscription listings (2026-12-01 audit)
+  buySafeTitle: "Membeli dengan aman",
+  buySafeHash: "Hash",
+  buySafeSeller: "Penjual",
+  buySafeCreator: "Pembuat",
+  buySafeMarket: "Disimpan oleh",
+  buySafeWarn: "Hanya beli dari penjual yang ditampilkan di sini. Siapa pun yang meminta kamu membayar langsung untuk item ini, atau membelinya di Etherscan dari alamat lain, sedang menipumu.",
+  buySafeOgWarn: "Item ini terdaftar di market EtherPhunks asli, yang tidak bisa melindungi pembelian dari bot front-running. Jika kamu membelinya, kirim transaksi lewat RPC privat seperti MEV Blocker (mevblocker.io).",
 };

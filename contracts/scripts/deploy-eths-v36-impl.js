@@ -40,7 +40,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function fees(prov) {
   for (;;) {
-    const base = (await prov.getBlock('latest')).baseFeePerGas;
+    let base;
+    try {
+      base = (await prov.getBlock('latest')).baseFeePerGas;
+    } catch (e) {
+      // Free RPCs drop connections (ECONNRESET) during long waits; just try again.
+      console.log(`  rpc error while waiting for gas (${e.code || e.message}), retrying in 30s`);
+      await sleep(30_000);
+      continue;
+    }
     if (base <= CAP) {
       const room = CAP - base;
       return { maxFeePerGas: CAP, maxPriorityFeePerGas: room < 2_000_000n ? room : 2_000_000n };

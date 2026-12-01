@@ -669,3 +669,39 @@ app-comments {
 app-tx-history {
   margin-top: 6rem;
 }
+
+// Buy-safely notice: follows the collection theme (highlight colour), small and quiet.
+.buy-safely {
+  margin: 1.2rem 0;
+  padding: 1rem 1.2rem;
+  border: 1px solid rgba(var(--highlight), .5);
+  font-size: 1.2rem;
+  line-height: 1.5;
+
+  .buy-safely-title {
+    font-weight: 700;
+    margin-bottom: .6rem;
+    color: rgba(var(--highlight), 1);
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: .2rem .8rem;
+    margin: 0 0 .6rem;
+  }
+
+  dt { font-weight: 600; opacity: .8; }
+
+  dd {
+    margin: 0;
+    font-family: monospace;
+    word-break: break-all;
+
+    a { color: inherit; text-decoration: underline; }
+  }
+
+  p { margin: .4rem 0 0; }
+
+  .buy-safely-og { font-weight: 600; }
+}
