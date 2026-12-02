@@ -41,6 +41,11 @@ const config: HardhatUserConfig = {
         version: '0.8.36',
         settings: { evmVersion: 'paris', optimizer: { enabled: true, runs: 200 }, viaIR: true },
       },
+      // v67 NFT V3 (freezes + editor role + mutation offers): 0.8.36, size-optimised to fit the 24,576-byte limit.
+      'contracts/V2MainnetUpgrade/QuantumPhunksMarket/QuantumPhunksNFTV3.sol': {
+        version: '0.8.36',
+        settings: { evmVersion: 'paris', optimizer: { enabled: true, runs: 1 }, viaIR: true },
+      },
       // Auction V3 (buyNow) is a fresh implementation, so it deploys on 0.8.36 — the 0.8.20 bug list
       // (UnsoundSpillInMutualRecursion + the viaIR full-inliner issues) is live for us because viaIR
       // is enabled. Inherited V2 code compiles at 0.8.36 inside this job. Layout is unchanged
@@ -72,6 +77,11 @@ const config: HardhatUserConfig = {
         version: '0.8.36', settings: { evmVersion: 'paris', optimizer: { enabled: true, runs: 200 }, viaIR: true },
       },
       'contracts/QuantumPhunksVault.sol': {
+        version: '0.8.36', settings: { evmVersion: 'paris', optimizer: { enabled: true, runs: 200 }, viaIR: true },
+      },
+      // V66 lottery upgrade (direct hand-off to the auction): fresh impl on the bug-fixed compiler; adds no
+      // storage, layout checked against the deployed V66 with validateUpgrade.
+      'contracts/PhilipLotteryV66_1.sol': {
         version: '0.8.36', settings: { evmVersion: 'paris', optimizer: { enabled: true, runs: 200 }, viaIR: true },
       },
       'contracts/QuantumPhunksLottery.sol': {
