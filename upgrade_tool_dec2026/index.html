@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QP Upgrades · Dec 2026</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --bg:#0e1116; --card:#161b22; --line:#2a313c; --text:#e6edf3; --dim:#8b949e; --ok:#3fb950; --bad:#f85149; --warn:#d29922; --accent:#c8a400; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:24px 16px 80px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--dim); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:0 0 14px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  button { background:var(--accent); color:#111; border:0; border-radius:7px; padding:9px 14px; font:700 14px system-ui; cursor:pointer; white-space:nowrap; }
+  button:disabled { opacity:.35; cursor:not-allowed; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--text); font-weight:600; }
+  .step { display:grid; grid-template-columns:28px minmax(0,1fr) auto; gap:12px; align-items:start; padding:12px 0; border-top:1px solid var(--line); }
+  .step:first-of-type { border-top:0; }
+  .num { width:26px; height:26px; border-radius:50%; background:var(--line); display:grid; place-items:center; font-weight:700; font-size:13px; }
+  .num.done { background:var(--ok); color:#000; }
+  .title { font-weight:600; }
+  .desc { color:var(--dim); font-size:13px; }
+  .chk { font-size:12px; margin-top:4px; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  #log { font:12px/1.5 ui-monospace, Consolas, monospace; white-space:pre-wrap; color:var(--dim); max-height:320px; overflow:auto; }
+  code, .mono { font:12px ui-monospace, Consolas, monospace; overflow-wrap:anywhere; }
+  .banner { background:#3a2a00; border:1px solid var(--warn); color:#ffd866; border-radius:8px; padding:8px 12px; margin-bottom:14px; font-size:13px; }
+  a { color:#79c0ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>QP contract upgrades</h1>
+  <p class="sub">Run from <b>quantumphunks.eth</b>. One press = one transaction, capped at <b>0.2 gwei</b>. Every button simulates its transaction first and refuses if it would revert. After each press, <b>open your wallet app</b>: the request waits in there.</p>
+  <div id="testBanner" class="banner" hidden></div>
+
+  <div class="card">
+    <div class="row">
+      <button id="connect">Connect wallet (QR code)</button>
+      <button id="disconnect" class="ghost" hidden>Disconnect</button>
+      <span id="who" class="desc">Not connected</span>
+    </div>
+    <div id="gas" class="desc" style="margin-top:8px"></div>
+    <div id="impls" class="desc mono" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card" id="steps">
+    <div class="row" style="justify-content:space-between"><div class="title">Upgrades (in this order)</div><button id="refresh" class="ghost">Refresh</button></div>
+    <div id="stepList"></div>
+  </div>
+
+  <div class="card">
+    <div class="title">Lock the old ethscriptions-market implementations</div>
+    <div class="desc">Six retired implementations of the ethscriptions market were never initialized, so a stranger could call <code>initialize</code> on them and become their owner. They hold nothing and the live market doesn't use them, but this closes it: quantumphunks.eth initializes each one, so it owns them and nobody else ever can.</div>
+    <div id="lockList" style="margin-top:6px"></div>
+  </div>
+
+  <div class="card"><div class="title" style="margin-bottom:6px">Log</div><div id="log"></div></div>
+</main>
+
+<script type="module">
+import { createPublicClient, http, fallback, encodeFunctionData, parseGwei, formatGwei, keccak256, toHex } from 'https://esm.sh/viem@2.21.45';
+import { mainnet } from 'https://esm.sh/viem@2.21.45/chains';
+import { EthereumProvider } from 'https://esm.sh/@walletconnect/ethereum-provider@2.17.2';
+
+const Q = new URLSearchParams(location.search);
+const TEST = Q.get('test') === '1';                     // fork rehearsal: anvil --auto-impersonate, no wallet
+const RPC = Q.get('rpc');
+const DEPLOYED = Q.get('deployed') || 'deployed.json';
+
+const QP = '0x19d57A31b982d3d75c16358795A4D19c803e4A72';
+const NFT = '0x67B850C3C8790cc7ec76261b65fde60eFb6F1fe3';
+const LOTTERY = '0x702862d4cb2E55452170814AAb9117cDE8287e61';
+const MARKET = '0xe977EaD9f08cC450FBb54B8f80D2E92b27714b44';
+const AUCTION = '0xc1fA86b53e8e101c93c570f276bC5177832bd031';
+const PROXY_ADMIN = '0xd043f41F07e7Bc140e51971f7dd3C33AB35508AD';
+const OLD_ETHS_IMPLS = ['0x2c7aaa7f840b6a375d1f354b025b22e1beb8e97e','0x895527f9df8fc4effc4b7390ec7dae6e9d319907','0xa1b9472fdce6a8bc2cbc3bf5f03c3a5ce5f050e1','0x4b1497456fc9b7fb2cefaa0f24acc6cd723e918f','0x6004afff98fe1c733d4485a543a4113605bffb98','0x46b4b123149f62714397646df48c501a235aa96e'];
+const IMPL_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
+const INIT_SLOT = '0xf0c57e16840df040f15088dc2f81fe391c3923bec73e23a9662efc9c229c6a00';
+const MAX64 = (1n << 64n) - 1n;
+const MAX_FEE = parseGwei('0.2');
+const TIP = parseGwei('0.02');
+
+const UUPS_ABI = [{ type:'function', name:'upgradeToAndCall', stateMutability:'payable', inputs:[{name:'newImplementation',type:'address'},{name:'data',type:'bytes'}], outputs:[] }];
+const PA_ABI = [{ type:'function', name:'upgradeAndCall', stateMutability:'payable', inputs:[{name:'proxy',type:'address'},{name:'implementation',type:'address'},{name:'data',type:'bytes'}], outputs:[] }];
+const MKT_ABI = [
+  { type:'function', name:'setTransferCountEnabled', stateMutability:'nonpayable', inputs:[{name:'c',type:'address'},{name:'enabled',type:'bool'}], outputs:[] },
+  { type:'function', name:'transferCountEnabled', stateMutability:'view', inputs:[{type:'address'}], outputs:[{type:'bool'}] },
+];
+const LOT_ABI = [{ type:'function', name:'lotteryActive', stateMutability:'view', inputs:[], outputs:[{type:'bool'}] }];
+const OLD_ABI = [
+  { type:'function', name:'initialize', stateMutability:'nonpayable', inputs:[{name:'_contractVersion',type:'uint256'},{name:'_initialPointsAddress',type:'address'}], outputs:[] },
+  { type:'function', name:'owner', stateMutability:'view', inputs:[], outputs:[{type:'address'}] },
+];
+const NFT_ABI = [{ type:'function', name:'tokenURI', stateMutability:'view', inputs:[{type:'uint256'}], outputs:[{type:'string'}] }];
+
+const transport = RPC ? http(RPC) : fallback([http('https://eth.drpc.org'), http('https://1rpc.io/eth'), http('https://rpc.mevblocker.io')]);
+const rpc = createPublicClient({ chain: mainnet, transport });
+const $ = (s) => document.querySelector(s);
+const log = (m) => { const t = new Date().toLocaleTimeString(); $('#log').textContent = `[${t}] ${m}\n` + $('#log').textContent; };
+const eq = (a, b) => a && b && a.toLowerCase() === b.toLowerCase();
+const short = (a) => a.slice(0, 6) + '…' + a.slice(-4);
+const slotAddr = (v) => '0x' + v.slice(26);
+const scan = (a) => `<a href="https://etherscan.io/address/${a}" target="_blank" rel="noopener">${short(a)}</a>`;
+
+let D = null, wc = null, account = null, busy = false, st = null;
+const sent = new Set();   // actions sent but not confirmed: never send the same one twice
+
+// ── the steps ──
+const STEPS = [
+  { id:'lottery', title:'Lottery → PrizeSafe', desc:'upgradeToAndCall on the lottery proxy. Do this before you activate the lottery.',
+    proxy: LOTTERY, impl: () => D.lottery, tx: () => ({ to: LOTTERY, abi: UUPS_ABI, fn: 'upgradeToAndCall', args: [D.lottery, '0x'], gas: 200000 }) },
+  { id:'nft', title:'QuantumPhunks NFT → V3', desc:'upgradeToAndCall on the NFT proxy. Token images and metadata stay the same.',
+    proxy: NFT, impl: () => D.nft, tx: () => ({ to: NFT, abi: UUPS_ABI, fn: 'upgradeToAndCall', args: [D.nft, '0x'], gas: 200000 }) },
+  { id:'market', title:'QP market → V4', desc:'upgradeToAndCall on the QP market proxy. Current listings keep working.',
+    proxy: MARKET, impl: () => D.market, tx: () => ({ to: MARKET, abi: UUPS_ABI, fn: 'upgradeToAndCall', args: [D.market, '0x'], gas: 200000 }) },
+  { id:'tc', title:'QP market: setTransferCountEnabled(NFT, true)', desc:'Turns on "a listing dies once the token moves". Unlocks after steps 2 and 3 confirm.',
+    tx: () => ({ to: MARKET, abi: MKT_ABI, fn: 'setTransferCountEnabled', args: [NFT, true], gas: 120000 }) },
+  { id:'auction', title:'Ethscriptions auction → V8', desc:'upgradeAndCall on the ProxyAdmin (the auction is a transparent proxy).',
+    proxy: AUCTION, impl: () => D.auction, tx: () => ({ to: PROXY_ADMIN, abi: PA_ABI, fn: 'upgradeAndCall', args: [AUCTION, D.auction, '0x'], gas: 200000 }) },
+];
+
+function renderShell() {
+  $('#stepList').innerHTML = STEPS.map((s, i) => `
+    <div class="step" data-s="${s.id}"><div class="num">${i + 1}</div>
+      <div><div class="title">${s.title}</div><div class="desc">${s.desc}</div><div class="chk" id="chk-${s.id}"></div></div>
+      <button data-a="${s.id}">Send</button></div>`).join('');
+  $('#lockList').innerHTML = OLD_ETHS_IMPLS.map((a, i) => `
+    <div class="step" data-s="lock${i}"><div class="num">${String.fromCharCode(65 + i)}</div>
+      <div><div class="title mono">${a}</div><div class="chk" id="chk-lock${i}"></div></div>
+      <button data-a="lock${i}">Lock</button></div>`).join('');
+  document.querySelectorAll('button[data-a]').forEach(b => b.addEventListener('click', () => run(b.dataset.a)));
+}
+
+async function readState() {
+  const s = { impl: {}, implOk: {}, lockedImpl: {}, old: [] };
+  const initOf = async (a) => BigInt(await rpc.getStorageAt({ address: a, slot: INIT_SLOT }) || '0x0') & MAX64;
+  await Promise.all([
+    ...STEPS.filter(x => x.proxy).map(async x => { s.impl[x.id] = slotAddr(await rpc.getStorageAt({ address: x.proxy, slot: IMPL_SLOT })); }),
+    ...(D ? STEPS.filter(x => x.impl).map(async x => {
+      const a = x.impl();
+      const [code, init] = await Promise.all([rpc.getBytecode({ address: a }).catch(() => null), initOf(a)]);
+      s.implOk[x.id] = !!code && code !== '0x';
+      s.lockedImpl[x.id] = init === MAX64;
+    }) : []),
+    rpc.readContract({ address: MARKET, abi: MKT_ABI, functionName: 'transferCountEnabled', args: [NFT] }).catch(() => false).then(v => { s.tc = v; }),
+    rpc.readContract({ address: LOTTERY, abi: LOT_ABI, functionName: 'lotteryActive' }).catch(() => null).then(v => { s.lotteryActive = v; }),
+    ...OLD_ETHS_IMPLS.map(async (a, i) => {
+      const [init, owner] = await Promise.all([initOf(a), rpc.readContract({ address: a, abi: OLD_ABI, functionName: 'owner' }).catch(() => null)]);
+      s.old[i] = { init, owner };
+    }),
+  ]);
+  return s;
+}
+
+const isDone = (id) => {
+  if (!st) return false;
+  if (id === 'tc') return st.tc;
+  if (id.startsWith('lock')) return st.old[+id.slice(4)].init > 0n;
+  return D && eq(st.impl[id], STEPS.find(x => x.id === id).impl());
+};
+
+async function refresh() {
+  try { st = await readState(); } catch (e) { log('Read failed: ' + (e.shortMessage || e.message)); return; }
+  const isQP = eq(account, QP);
+  for (const s of STEPS) {
+    const el = document.querySelector(`.step[data-s="${s.id}"]`), btn = el.querySelector('button'), chk = $('#chk-' + s.id);
+    const done = isDone(s.id);
+    el.querySelector('.num').classList.toggle('done', done);
+    let ready = !!D, note = '';
+    if (s.proxy) {
+      note = `now: ${scan(st.impl[s.id])}`;
+      if (!D) note += ' · <span class="warn">new implementation not deployed yet</span>';
+      else {
+        note += ` → new: ${scan(s.impl())}`;
+        if (!st.implOk[s.id]) { ready = false; note += ' · <span class="bad">no code at new address</span>'; }
+        else if (!st.lockedImpl[s.id]) { ready = false; note += ' · <span class="bad">new impl NOT locked: do not upgrade</span>'; }
+        else note += ' · <span class="ok">new impl locked</span>';
+      }
+      if (s.id === 'lottery' && st.lotteryActive) note += ' · <span class="warn">lottery is ACTIVE: upgrade while inactive</span>';
+    }
+    if (s.id === 'tc') {
+      const prereq = isDone('nft') && isDone('market');
+      if (!prereq) { ready = false; note = '<span class="warn">waiting for steps 2 and 3</span>'; }
+      else note = st.tc ? '<span class="ok">enabled</span>' : 'ready';
+    }
+    if (done) note = `<span class="ok">done</span> · ` + note;
+    chk.innerHTML = note;
+    btn.disabled = busy || !isQP || done || !ready || sent.has(s.id);
+    btn.textContent = done ? 'Done' : sent.has(s.id) ? 'Confirming…' : 'Send';
+  }
+  OLD_ETHS_IMPLS.forEach((a, i) => {
+    const id = 'lock' + i, o = st.old[i], el = document.querySelector(`.step[data-s="${id}"]`), btn = el.querySelector('button');
+    const done = o.init > 0n;
+    el.querySelector('.num').classList.toggle('done', done);
+    $('#chk-' + id).innerHTML = !done ? '<span class="warn">open: anyone can initialize it</span>'
+      : eq(o.owner, QP) ? '<span class="ok">locked, owner quantumphunks.eth</span>'
+      : `<span class="bad">initialized by someone else: owner ${o.owner}</span>`;
+    btn.disabled = busy || !isQP || done || sent.has(id);
+    btn.textContent = done ? 'Done' : sent.has(id) ? 'Confirming…' : 'Lock';
+  });
+  try {
+    const b = await rpc.getBlock();
+    const base = b.baseFeePerGas ?? 0n;
+    $('#gas').innerHTML = `Block ${b.number} · base fee <b>${Number(formatGwei(base)).toFixed(3)} gwei</b> · cap 0.2 gwei` + (base > MAX_FEE ? ' · <span class="warn">above the cap: transactions wait until it drops</span>' : '');
+  } catch {}
+}
+
+function txFor(id) {
+  if (id.startsWith('lock')) {
+    const a = OLD_ETHS_IMPLS[+id.slice(4)];
+    return { to: a, abi: OLD_ABI, fn: 'initialize', args: [0n, '0x0000000000000000000000000000000000000000'], gas: 200000 };
+  }
+  return STEPS.find(x => x.id === id).tx();
+}
+
+async function walletRequest(method, params) {
+  if (TEST) {
+    const r = await fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+    const j = await r.json(); if (j.error) throw new Error(j.error.message); return j.result;
+  }
+  return wc.request({ method, params });
+}
+
+async function run(id) {
+  if (busy || sent.has(id)) return;
+  busy = true; await refresh();
+  try {
+    if (isDone(id)) { log(`${id}: already done`); return; }
+    const t = txFor(id);
+    const data = encodeFunctionData({ abi: t.abi, functionName: t.fn, args: t.args });
+    // simulate from the connected wallet first: never send something that would revert
+    try { await rpc.call({ account, to: t.to, data }); }
+    catch (e) { log(`${id}: SIMULATION REVERTS, not sent: ${e.shortMessage || e.message}`); return; }
+    const tx = { from: account, to: t.to, data, gas: '0x' + BigInt(t.gas).toString(16), maxFeePerGas: '0x' + MAX_FEE.toString(16), maxPriorityFeePerGas: '0x' + TIP.toString(16), value: '0x0' };
+    log(`${id}: ${t.fn}(${t.args.map(String).join(', ')}) on ${t.to} → ${TEST ? 'sending (test mode)' : 'OPEN YOUR WALLET APP and approve'}`);
+    const nag = setTimeout(() => log('Still waiting for the wallet: open the wallet app on your phone, the request is in there.'), 15000);
+    let hash;
+    try { hash = await walletRequest('eth_sendTransaction', [tx]); } finally { clearTimeout(nag); }
+    sent.add(id);
+    log(`${id}: sent ${hash}  https://etherscan.io/tx/${hash}`);
+    rpc.waitForTransactionReceipt({ hash, timeout: 60 * 60_000, pollingInterval: TEST ? 500 : 6000 })
+      .then(async rc => {
+        sent.delete(id);
+        if (rc.status !== 'success') { log(`${id}: REVERTED ${hash}`); return refresh(); }
+        log(`${id}: confirmed (block ${rc.blockNumber})`);
+        if (id === 'nft') { const u = await rpc.readContract({ address: NFT, abi: NFT_ABI, functionName: 'tokenURI', args: [1n] }).catch(() => ''); log(`nft: tokenURI(1) after upgrade ${u ? 'readable, ' + u.length + ' chars' : 'FAILED TO READ'}`); }
+        refresh();
+      })
+      .catch(e => { sent.delete(id); log(`${id}: could not confirm ${hash}: ${e.shortMessage || e.message}`); refresh(); });
+  } catch (e) {
+    log('Stopped: ' + (e.shortMessage || e.message || e));
+  } finally { busy = false; await refresh(); }
+}
+
+function showAccount() {
+  if (!account) { $('#who').textContent = 'Not connected'; $('#connect').hidden = false; $('#disconnect').hidden = true; refresh(); return; }
+  $('#connect').hidden = true; $('#disconnect').hidden = TEST;
+  $('#who').innerHTML = eq(account, QP)
+    ? `<span class="ok">Connected: quantumphunks.eth</span> <code>${account}</code>`
+    : `<span class="bad">Connected: ${account}. This is NOT quantumphunks.eth: buttons stay off.</span>`;
+  refresh();
+}
+
+async function initWc() {
+  if (wc) return wc;
+  wc = await EthereumProvider.init({
+    projectId: 'fb5073eb31498f38d17c73bcabc03255',
+    optionalChains: [1], showQrModal: true,
+    optionalMethods: ['eth_sendTransaction', 'personal_sign', 'eth_signTypedData_v4', 'wallet_switchEthereumChain'],
+    optionalEvents: ['chainChanged', 'accountsChanged'],
+    metadata: { name: 'QuantumPhunks Market', description: 'Contract upgrades', url: location.origin, icons: ['https://quantumphunks.com/favicon.ico'] },
+  });
+  wc.on('accountsChanged', (a) => { account = a[0] || null; showAccount(); });
+  wc.on('disconnect', () => { account = null; showAccount(); log('wallet disconnected'); });
+  return wc;
+}
+
+$('#connect').addEventListener('click', async () => {
+  if (TEST) { account = QP; log('test mode: acting as quantumphunks.eth on ' + RPC); return showAccount(); }
+  try {
+    await initWc();
+    if (!wc.session) await wc.connect();
+    account = wc.accounts[0];
+    log('connected ' + account);
+    showAccount();
+  } catch (e) { log('Connect failed: ' + (e.message || e)); }
+});
+$('#disconnect').addEventListener('click', async () => { try { await wc?.disconnect(); } catch {} account = null; showAccount(); });
+$('#refresh').addEventListener('click', refresh);
+
+renderShell();
+if (TEST) { $('#testBanner').hidden = false; $('#testBanner').textContent = `TEST MODE against ${RPC}: nothing here touches mainnet.`; }
+try {
+  const r = await fetch(DEPLOYED, { cache: 'no-store' });
+  if (r.ok) D = await r.json();
+} catch {}
+$('#impls').innerHTML = D ? `New implementations (from ${DEPLOYED}): NFT ${scan(D.nft)} · lottery ${scan(D.lottery)} · market ${scan(D.market)} · auction ${scan(D.auction)} · library ${scan(D.lib)}`
+  : `<span class="warn">${DEPLOYED} not found: the new implementations aren't deployed yet. Locking the old implementations below works now.</span>`;
+await refresh();
+setInterval(() => { if (!busy) refresh(); }, 20000);
+if (!TEST) initWc().then(() => { if (wc.session && wc.accounts?.[0]) { account = wc.accounts[0]; log('restored connection ' + account); showAccount(); } }).catch(() => {});
+window.__state = () => ({ st, D, account, busy, sent: [...sent] });
+</script>
+</body>
+</html>

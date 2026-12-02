@@ -1,0 +1,104 @@
+{
+  "packs": {
+    "default": {
+      "card": [
+        191,
+        250,
+        1
+      ],
+      "whiteBadge": false
+    },
+    "cryptophunksv67": {
+      "card": [
+        103,
+        205,
+        255
+      ],
+      "whiteBadge": false
+    },
+    "phunklloween": {
+      "card": [
+        255,
+        140,
+        26
+      ],
+      "whiteBadge": false
+    },
+    "ethsrocks": {
+      "card": [
+        255,
+        51,
+        85
+      ],
+      "whiteBadge": true
+    },
+    "missing-phunks": {
+      "card": [
+        99,
+        133,
+        150
+      ],
+      "whiteBadge": false
+    },
+    "dysto-phunks": {
+      "card": [
+        16,
+        154,
+        62
+      ],
+      "whiteBadge": false
+    },
+    "phikings": {
+      "card": [
+        224,
+        165,
+        38
+      ],
+      "whiteBadge": false
+    },
+    "phunksmas": {
+      "card": [
+        255,
+        40,
+        60
+      ],
+      "whiteBadge": true
+    }
+  },
+  "layout": {
+    "logo": {
+      "left": 14.8,
+      "top": 5.0,
+      "width": 8.6
+    },
+    "title": {
+      "left": 24.8,
+      "top": 5.2,
+      "max": 3.9,
+      "fit": 23.0,
+      "line": 1.3
+    },
+    "qp": {
+      "left": 71.21,
+      "top": 5.97,
+      "width": 16.62,
+      "height": 5.82
+    },
+    "ep": {
+      "left": 71.21,
+      "top": 5.97,
+      "width": 16.62,
+      "height": 5.82
+    },
+    "tag": {
+      "left": 60.2,
+      "top": 21.3,
+      "size": 2.5
+    },
+    "art": {
+      "left": 21.25,
+      "top": 28.83,
+      "width": 51.43
+    }
+  }
+}
