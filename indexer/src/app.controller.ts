@@ -1,4 +1,5 @@
-import { Body, Controller, Get, HttpException, HttpStatus, Post, Optional } from '@nestjs/common';
+import { Body, Controller, Get, HttpException, HttpStatus, Logger, OnApplicationBootstrap, Post, Optional } from '@nestjs/common';
+import { V67_IMAGE_FIXES } from '@/constants/v67-image-fixes';
 
 import { ProcessingService } from '@/services/processing.service';
 import { BlockProcessingQueue } from '@/modules/queue/queues/block-processing.queue';
@@ -13,7 +14,7 @@ const HEALTH_BLOCK_GAP_THRESHOLD = Number(process.env.HEALTH_BLOCK_GAP_THRESHOLD
 const HEALTH_CHAIN_ID = Number(process.env.CHAIN_ID);
 
 @Controller('admin')
-export class AppController {
+export class AppController implements OnApplicationBootstrap {
 
   constructor(
     private readonly processingSvc: ProcessingService,
@@ -65,6 +66,24 @@ export class AppController {
   @Post('reindex-transaction')
   async reindexTransaction(@Body() body: { hash: `0x${string}` }): Promise<void> {
     return await this.processingSvc.processSingleTransaction(body.hash);
+  }
+
+  /**
+   * On boot (a minute in, so startup isn't slowed): make sure every on-chain image fix in
+   * V67_IMAGE_FIXES is also in the site's image storage. Files that already match are skipped,
+   * so after the first run this only reads and compares. Set V67_IMAGE_SYNC_ON_BOOT=false to skip.
+   */
+  onApplicationBootstrap(): void {
+    if (process.env.V67_IMAGE_SYNC_ON_BOOT === 'false' || !V67_IMAGE_FIXES.length) return;
+    setTimeout(async () => {
+      try {
+        const r = await this.syncV67Images({ tokenIds: V67_IMAGE_FIXES });
+        Logger.log(`v67 image sync: ${r.counts.updated} updated, ${r.counts.unchanged} already fine, ${r.counts.failed} failed`, 'AppController');
+        for (const f of r.failed.slice(0, 10)) Logger.warn(`v67 image sync #${f.tokenId}: ${f.error}`, 'AppController');
+      } catch (e: any) {
+        Logger.error(`v67 image sync on boot failed: ${e?.message || e}`, 'AppController');
+      }
+    }, 60_000);
   }
 
   /**
