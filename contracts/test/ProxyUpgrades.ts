@@ -15,7 +15,7 @@ describe('Proxy Upgrades', function () {
   describe('PhilipLotteryV67 Proxy', () => {
     it('Should deploy behind proxy and initialize once', async () => {
       const Factory = await ethers.getContractFactory('PhilipLotteryV67');
-      const PointsFactory = await ethers.getContractFactory('Points');
+      const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
       const points = await PointsFactory.deploy();
 
       const proxy = await upgrades.deployProxy(
@@ -31,7 +31,7 @@ describe('Proxy Upgrades', function () {
 
     it('Should block re-initialization', async () => {
       const Factory = await ethers.getContractFactory('PhilipLotteryV67');
-      const PointsFactory = await ethers.getContractFactory('Points');
+      const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
       const points = await PointsFactory.deploy();
 
       const proxy = await upgrades.deployProxy(
@@ -48,7 +48,7 @@ describe('Proxy Upgrades', function () {
 
     it('Should preserve storage after upgrade', async () => {
       const Factory = await ethers.getContractFactory('PhilipLotteryV67');
-      const PointsFactory = await ethers.getContractFactory('Points');
+      const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
       const points = await PointsFactory.deploy();
 
       const proxy = await upgrades.deployProxy(
@@ -82,7 +82,7 @@ describe('Proxy Upgrades', function () {
   describe('EthsRocks Proxy', () => {
     it('Should deploy behind proxy and initialize once', async () => {
       const Factory = await ethers.getContractFactory('EthsRocks');
-      const PointsFactory = await ethers.getContractFactory('Points');
+      const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
       const points = await PointsFactory.deploy();
       const ERC721Factory = await ethers.getContractFactory('MockERC721');
       const nft1 = await ERC721Factory.deploy('A', 'A');
@@ -102,7 +102,7 @@ describe('Proxy Upgrades', function () {
 
     it('Should block re-initialization', async () => {
       const Factory = await ethers.getContractFactory('EthsRocks');
-      const PointsFactory = await ethers.getContractFactory('Points');
+      const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
       const points = await PointsFactory.deploy();
       const ERC721Factory = await ethers.getContractFactory('MockERC721');
       const nft1 = await ERC721Factory.deploy('A', 'A');
@@ -123,7 +123,7 @@ describe('Proxy Upgrades', function () {
 
     it('Should preserve storage after upgrade', async () => {
       const Factory = await ethers.getContractFactory('EthsRocks');
-      const PointsFactory = await ethers.getContractFactory('Points');
+      const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
       const points = await PointsFactory.deploy();
       const ERC721Factory = await ethers.getContractFactory('MockERC721');
       const nft1 = await ERC721Factory.deploy('A', 'A');
@@ -199,7 +199,7 @@ describe('Proxy Upgrades', function () {
   describe('EtherPhunksAuctionHouseV2 Proxy', () => {
     it('Should deploy behind proxy and initialize once', async () => {
       const Factory = await ethers.getContractFactory('EtherPhunksAuctionHouseV2');
-      const PointsFactory = await ethers.getContractFactory('Points');
+      const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
       const points = await PointsFactory.deploy();
 
       const proxy = await upgrades.deployProxy(
@@ -215,7 +215,7 @@ describe('Proxy Upgrades', function () {
 
     it('Should block re-initialization', async () => {
       const Factory = await ethers.getContractFactory('EtherPhunksAuctionHouseV2');
-      const PointsFactory = await ethers.getContractFactory('Points');
+      const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
       const points = await PointsFactory.deploy();
 
       const proxy = await upgrades.deployProxy(
@@ -232,7 +232,7 @@ describe('Proxy Upgrades', function () {
 
     it('Should preserve storage after upgrade', async () => {
       const Factory = await ethers.getContractFactory('EtherPhunksAuctionHouseV2');
-      const PointsFactory = await ethers.getContractFactory('Points');
+      const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
       const points = await PointsFactory.deploy();
 
       const proxy = await upgrades.deployProxy(
@@ -262,7 +262,7 @@ describe('Proxy Upgrades', function () {
   describe('EtherPhunksMarketV3 Proxy', () => {
     it('Should deploy behind proxy and initialize once', async () => {
       const Factory = await ethers.getContractFactory('EtherPhunksMarketV3');
-      const PointsFactory = await ethers.getContractFactory('Points');
+      const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
       const points = await PointsFactory.deploy();
 
       const proxy = await upgrades.deployProxy(
@@ -279,7 +279,7 @@ describe('Proxy Upgrades', function () {
 
     it('Should block re-initialization', async () => {
       const Factory = await ethers.getContractFactory('EtherPhunksMarketV3');
-      const PointsFactory = await ethers.getContractFactory('Points');
+      const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
       const points = await PointsFactory.deploy();
 
       const proxy = await upgrades.deployProxy(
@@ -296,7 +296,7 @@ describe('Proxy Upgrades', function () {
 
     it('Should preserve storage after upgrade', async () => {
       const Factory = await ethers.getContractFactory('EtherPhunksMarketV3');
-      const PointsFactory = await ethers.getContractFactory('Points');
+      const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
       const points = await PointsFactory.deploy();
 
       const proxy = await upgrades.deployProxy(

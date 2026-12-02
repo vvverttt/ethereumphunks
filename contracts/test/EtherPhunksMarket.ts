@@ -6,7 +6,7 @@ import { Contract, ZeroAddress, encodeBytes32String, keccak256 } from 'ethers';
 import { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/signers';
 import { numberToHex, stringToBytes } from 'viem';
 
-const contractName = 'EtherPhunksMarketV2_1';
+const contractName = 'contracts/V2_1/EtherPhunksMarketV2_1.sol:EtherPhunksMarketV2_1';
 const _version = 3;
 
 describe('EtherPhunksMarket', function () {
@@ -170,7 +170,7 @@ describe('EtherPhunksMarket', function () {
 
   async function deployPointsFixture() {
     const [owner] = await ethers.getSigners();
-    const Points = await ethers.getContractFactory('Points');
+    const Points = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
 
     // Deploy as upgradeable proxy
     const points = await Points.deploy();

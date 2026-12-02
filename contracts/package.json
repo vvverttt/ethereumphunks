@@ -2,6 +2,32 @@
   "scripts": {
     "compile": "npx hardhat compile",
     "test": "hardhat test",
+    "gen:carl-artifact": "npx ts-node scripts/gen-carl-artifact.ts",
+    "test:carl": "npm run gen:carl-artifact && npx hardhat test test/CarlToken.ts --no-compile",
+    "test:bridge": "npx hardhat test test/PhunkFrostBridge.ts --no-compile",
+    "test:market": "npx hardhat test test/CarlLaunchMarket.ts --no-compile",
+    "gas:bench": "npx hardhat test test/GasBench.ts --no-compile",
+    "own:transfer": "npx hardhat run scripts/transfer-ownership.ts --network mainnet",
+    "launch:set-price": "npx hardhat run scripts/set-launch-price.ts --network mainnet",
+    "launch:end-curve": "npx hardhat run scripts/end-launch-curve.ts --network mainnet",
+    "bridge:set-root": "npx hardhat run scripts/set-bridge-root.ts --network mainnet",
+    "bridge:set-collections": "npx hardhat run scripts/set-bridge-collections.ts --network mainnet",
+    "v67:build-pixels-merkle": "npx hardhat run scripts/build-v67-pixels-merkle.ts",
+    "v67:build-traits-merkle": "npx hardhat run scripts/build-v67-traits-merkle.ts",
+    "v67:upload-pixels": "npx hardhat run scripts/upload-v67-pixels-owner.ts --network mainnet",
+    "v67:upload-traits": "npx hardhat run scripts/upload-v67-traits-owner.ts --network mainnet",
+    "quantum:build-root": "npx hardhat run scripts/build-quantumphunks-root.ts",
+    "quantum:deploy": "npx hardhat run scripts/deploy-quantumphunks.ts --network mainnet",
+    "quantum:deploy-launch": "npx hardhat run scripts/deploy-quantumphunks-launch.ts --network mainnet",
+    "quantum:set-vrf": "npx hardhat run scripts/quantum-set-vrf.ts --network mainnet",
+    "quantum:set-lottery": "npx hardhat run scripts/quantum-set-lottery.ts --network mainnet",
+    "quantum:preload-images": "npx hardhat run scripts/preload-quantumphunks-images.ts --network mainnet",
+    "quantum:configure": "npx hardhat run scripts/configure-quantumphunks-tokens.ts --network mainnet",
+    "quantum:reserve": "npx hardhat run scripts/reserve-quantumphunks.ts --network mainnet",
+    "quantum:load-pool": "npx hardhat run scripts/load-quantumphunks-pool.ts --network mainnet",
+    "quantum:deploy-market": "npx hardhat run scripts/deploy-quantumphunks-market.ts --network mainnet",
+    "quantum:transfer-ownership": "npx hardhat run scripts/transfer-quantum-ownership.ts --network mainnet",
+    "auction:audit-pool": "npx hardhat run scripts/audit-auction-pool.ts --network mainnet",
     "deploy": "npx hardhat run --network sepolia scripts/deploy-all.ts",
     "verify": "npx hardhat verify --network sepolia",
     "clean": "npx hardhat clean"
@@ -10,7 +36,7 @@
     "@chainlink/contracts": "^1.5.0",
     "@openzeppelin/contracts": "^5.0.0",
     "@openzeppelin/contracts-upgradeable": "^5.0.1",
-    "@openzeppelin/hardhat-upgrades": "^3.0.0",
+    "@openzeppelin/hardhat-upgrades": "3.1.1",
     "@openzeppelin/merkle-tree": "^1.0.8",
     "@supabase/supabase-js": "^2.103.0",
     "@zoralabs/core": "^1.0.8",
@@ -34,13 +60,52 @@
     "@types/mocha": ">=9.1.0",
     "@types/node": ">=16.0.0",
     "chai": "^4.2.0",
-    "ethers": "^6.4.0",
+    "ethers": "^6.16.0",
     "hardhat": "^2.17.4",
     "hardhat-gas-reporter": "^1.0.8",
     "hardhat-log-remover": "^2.0.2",
+    "solc": "^0.8.20",
     "solidity-coverage": "^0.8.0",
     "ts-node": ">=8.0.0",
     "typechain": "^8.1.0",
     "typescript": ">=4.5.0"
+  },
+  "overrides": {
+    "@arbitrum/nitro-contracts": {
+      "@openzeppelin/contracts": "4.9.6",
+      "@openzeppelin/contracts-upgradeable": "4.9.6"
+    },
+    "@offchainlabs/upgrade-executor": {
+      "@openzeppelin/contracts": "4.9.6",
+      "@openzeppelin/contracts-upgradeable": "4.9.6"
+    },
+    "ws@^7": "^7.5.14",
+    "undici@^6": "^6.29.1",
+    "elliptic": "^6.6.1",
+    "axios": "^1.21.1",
+    "cookie": "^0.7.2",
+    "secp256k1": "^4.0.5",
+    "serialize-javascript": "^7.1.4",
+    "base-x@^3": "^3.0.11",
+    "brace-expansion@^1": "^1.1.22",
+    "@chainlink/contracts": {
+      "@openzeppelin/contracts-4.7.3": "npm:@openzeppelin/contracts@4.9.6",
+      "@openzeppelin/contracts-4.8.3": "npm:@openzeppelin/contracts@4.9.6"
+    },
+    "ws@^8": "^8.23.0",
+    "bn.js@^4": "^4.12.5",
+    "tmp": "^0.2.7",
+    "uuid@^9": "^11.1.1",
+    "hardhat": {
+      "diff": "^8.0.4",
+      "glob": "^14.0.6",
+      "minimatch": "^11.0.9"
+    },
+    "@openzeppelin/upgrades-core": {
+      "minimatch": "^11.0.9"
+    },
+    "@openzeppelin/hardhat-upgrades": {
+      "@openzeppelin/upgrades-core": "1.34.0"
+    }
   }
 }

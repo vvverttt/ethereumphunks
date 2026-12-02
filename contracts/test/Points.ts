@@ -16,7 +16,7 @@ describe('Points', function () {
   beforeEach(async () => {
     [admin, manager, user1, user2] = await ethers.getSigners();
 
-    const PointsFactory = await ethers.getContractFactory('Points');
+    const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
     points = (await PointsFactory.deploy()) as Points;
     await points.waitForDeployment();
 

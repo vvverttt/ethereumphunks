@@ -23,7 +23,7 @@ describe('PhilipLotteryV67', function () {
     [owner, player, treasury, other] = await ethers.getSigners();
 
     // Deploy Points
-    const PointsFactory = await ethers.getContractFactory('Points');
+    const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
     points = (await PointsFactory.deploy()) as Points;
     await points.waitForDeployment();
 

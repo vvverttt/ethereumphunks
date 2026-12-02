@@ -7,7 +7,10 @@ import { expect } from 'chai';
 const contractName = 'EtherPhunksBridgeMainnetTEST';
 const _relaySigner = '0x735dC42DEBC5474F51d3a4fdCA19b02462fA984e';
 
-describe('EtherPhunksBridgeMainnetTEST', function () {
+// SKIPPED: the `EtherPhunksBridgeMainnetTEST` contract was removed from the repo (legacy L2 bridge,
+// superseded). No artifact exists to deploy, so this suite can't run. Kept for history; re-enable if
+// the bridge contract is reintroduced.
+describe.skip('EtherPhunksBridgeMainnetTEST', function () {
 
   let bridge: Contract;
   let bridgeAddress: string;

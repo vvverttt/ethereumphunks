@@ -12,7 +12,7 @@ import { ethers, upgrades } from 'hardhat';
 //  Set these before running:
 // ─────────────────────────────────────────────────────────────────────────────
 const CONFIG = {
-  name:        'QuantumPhunks',
+  name:        'QuantumPhunksLegacy',
   symbol:      'QPHUNK',
   treasury:    '0x8191f333Da8fEB4De8Ec0d929b136297FDAA34de', // donationsAddress — receives royalties
   merkleRoot:  '0x' + '0'.repeat(64),       // replace with actual root before minting

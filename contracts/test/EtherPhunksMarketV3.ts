@@ -26,7 +26,7 @@ describe('EtherPhunksMarketV3', function () {
     [owner, seller, buyer, royaltyReceiver, other] = await ethers.getSigners();
 
     // Deploy Points
-    const PointsFactory = await ethers.getContractFactory('Points');
+    const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
     points = (await PointsFactory.deploy()) as Points;
     await points.waitForDeployment();
 

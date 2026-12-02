@@ -7,7 +7,7 @@ import { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/signers';
 import { EtherPhunksMarketV2, EtherPhunksMarketV2__factory, Points } from '../typechain-types';
 import { stringToBytes } from 'viem';
 
-const contractName = 'EtherPhunksMarketV2';
+const contractName = 'contracts/V2MainnetUpgrade/EtherPhunksMarketV2_1.sol:EtherPhunksMarketV2_1';
 const _version = 2;
 
 const DEPOSIT_AND_LIST_SIGNATURE = keccak256(stringToBytes("DEPOSIT_AND_LIST_SIGNATURE"));
@@ -25,7 +25,7 @@ describe('EtherPhunksMarketV2', function () {
     [owner, seller, buyer] = await ethers.getSigners();
 
     // Deploy Points contract
-    const Points = await ethers.getContractFactory('Points');
+    const Points = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
     pointsContract = await Points.deploy() as Points;
     await pointsContract.waitForDeployment();
 
@@ -249,11 +249,11 @@ describe('EtherPhunksMarketV2', function () {
         .to.emit(market, "ethscriptions_protocol_TransferEthscriptionForPreviousOwner")
         .withArgs(seller.address, buyer.address, phunkIds[2])
         .to.emit(pointsContract, "PointsAdded")
-        .withArgs(seller.address, 100)
+        .withArgs(buyer.address, 67)
         .to.emit(pointsContract, "PointsAdded")
-        .withArgs(seller.address, 100)
+        .withArgs(buyer.address, 67)
         .to.emit(pointsContract, "PointsAdded")
-        .withArgs(seller.address, 100);
+        .withArgs(buyer.address, 67);
 
       for (const phunkId of phunkIds) {
         const offer = await market.phunksOfferedForSale(phunkId);
@@ -394,13 +394,13 @@ describe('EtherPhunksMarketV2', function () {
       await mineBlocks(5);
     });
 
-    it("Should add points to the seller when a Phunk is bought", async () => {
-      const initialPoints = await pointsContract.points(seller.address);
+    it("Should add points to the buyer when a Phunk is bought (V2_1: 67 to the buyer)", async () => {
+      const initialPoints = await pointsContract.points(buyer.address);
       await market.connect(buyer).batchBuyPhunk([phunkId], [price], { value: price });
-      const finalPoints = await pointsContract.points(seller.address);
+      const finalPoints = await pointsContract.points(buyer.address);
 
-      // Assuming 100 points are added for each sale
-      expect(finalPoints - initialPoints).to.equal(100);
+      // V2_1 awards 67 points to the buyer per purchase (was 100 to the seller in V2)
+      expect(finalPoints - initialPoints).to.equal(67);
     });
   });
 

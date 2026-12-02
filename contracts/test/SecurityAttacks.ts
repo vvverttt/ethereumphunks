@@ -53,7 +53,7 @@ describe('Security: EtherPhunksMarketV3', function () {
   beforeEach(async () => {
     [owner, seller, buyer, royaltyReceiver, victim] = await ethers.getSigners();
 
-    const PointsFactory = await ethers.getContractFactory('Points');
+    const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
     points = (await PointsFactory.deploy()) as Points;
     await points.waitForDeployment();
 
@@ -229,7 +229,7 @@ describe('Security: PhilipLotteryV68_V2', function () {
   beforeEach(async () => {
     [owner, player, treasury, victim] = await ethers.getSigners();
 
-    const PointsFactory = await ethers.getContractFactory('Points');
+    const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
     points = (await PointsFactory.deploy()) as Points;
     await points.waitForDeployment();
 
@@ -431,7 +431,7 @@ describe('Security: EthsRocks', function () {
   beforeEach(async () => {
     [owner, buyer, treasury, signer, other, victim] = await ethers.getSigners();
 
-    const PointsFactory = await ethers.getContractFactory('Points');
+    const PointsFactory = await ethers.getContractFactory('contracts/V2MainnetUpgrade/Points.sol:Points');
     points = (await PointsFactory.deploy()) as Points;
     await points.waitForDeployment();
 

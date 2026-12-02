@@ -1,0 +1,86 @@
+{
+  "chainId": 1,
+  "steps": {
+    "lib": {
+      "address": "0x0F3dFd7068BE118535437F072cA9b8852C5a8633",
+      "tx": "0x9b204fd06342e6dc796029edac322f1a9d730a33de92ffb1b914090998fb6903",
+      "gasUsed": "352684",
+      "block": 26541046,
+      "size": 1386
+    },
+    "nft": {
+      "address": "0x07a23D87d1b91840e082FF735592164d8dA6308e",
+      "tx": "0x521ec405742bf086aca3813c16872904486c7370ad015b8fe5ec9e3dfeb29b0c",
+      "gasUsed": "5372304",
+      "block": 26541047,
+      "size": 24499,
+      "locked": true,
+      "upgradeCall": {
+        "to": "0x67B850C3C8790cc7ec76261b65fde60eFb6F1fe3",
+        "fn": "upgradeToAndCall",
+        "args": [
+          "0x07a23D87d1b91840e082FF735592164d8dA6308e",
+          "0x"
+        ],
+        "data": "0x4f1ef28600000000000000000000000007a23d87d1b91840e082ff735592164d8da6308e00000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "simulatedFromQP": true
+    },
+    "lottery": {
+      "address": "0x1906536322f9B9fD4F804D6cd79E0a039B69E470",
+      "tx": "0x28e6b908690c7845d97d41c46f7d0ae5e4f2ab41b429ec750df53a92ccaeda66",
+      "gasUsed": "4955599",
+      "block": 26541048,
+      "size": 22558,
+      "locked": true,
+      "upgradeCall": {
+        "to": "0x702862d4cb2E55452170814AAb9117cDE8287e61",
+        "fn": "upgradeToAndCall",
+        "args": [
+          "0x1906536322f9B9fD4F804D6cd79E0a039B69E470",
+          "0x"
+        ],
+        "data": "0x4f1ef2860000000000000000000000001906536322f9b9fd4f804d6cd79e0a039b69e47000000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "simulatedFromQP": true
+    },
+    "market": {
+      "address": "0x66aaa54B33084682A6386874d894436dC45DF9f2",
+      "tx": "0x4d687cf4b5a5ad7addffa60b584beeb036f64a607eaae72a5b6d578e4f8780cc",
+      "gasUsed": "3534111",
+      "block": 26541049,
+      "size": 15982,
+      "locked": true,
+      "upgradeCall": {
+        "to": "0xe977EaD9f08cC450FBb54B8f80D2E92b27714b44",
+        "fn": "upgradeToAndCall",
+        "args": [
+          "0x66aaa54B33084682A6386874d894436dC45DF9f2",
+          "0x"
+        ],
+        "data": "0x4f1ef28600000000000000000000000066aaa54b33084682a6386874d894436dc45df9f200000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "simulatedFromQP": true
+    },
+    "auction": {
+      "address": "0xFD65A5e6110d99726D6fEc3e00855Ca494615CB6",
+      "tx": "0x995c4da09f2bf117c7f67324bc48fc8e4c1981a0b23a5fc8d7d44d0adadfd488",
+      "gasUsed": "3488297",
+      "block": 26541050,
+      "size": 15789,
+      "locked": true,
+      "upgradeCall": {
+        "to": "0xd043f41F07e7Bc140e51971f7dd3C33AB35508AD",
+        "fn": "upgradeAndCall",
+        "args": [
+          "0xc1fA86b53e8e101c93c570f276bC5177832bd031",
+          "0xFD65A5e6110d99726D6fEc3e00855Ca494615CB6",
+          "0x"
+        ],
+        "data": "0x9623609d000000000000000000000000c1fa86b53e8e101c93c570f276bc5177832bd031000000000000000000000000fd65a5e6110d99726d6fec3e00855ca494615cb600000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "simulatedFromQP": true
+    }
+  },
+  "checkedAt": "2026-12-02T07:51:02.241Z"
+}
