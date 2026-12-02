@@ -875,8 +875,8 @@ export class DataService {
 
     return from(response).pipe(
       switchMap((res: any) => {
-        if (!res.data.length) return this.fetchUnsupportedTokenEvents(hashId);
-        return of(res.data);
+        // items we don't index have no history here (and we don't fetch any from outside)
+        return of(res.data || []);
       }),
       map((data: any) => {
         return data.map((tx: any) => {
@@ -895,47 +895,6 @@ export class DataService {
             type,
           };
         }) as (Event & { [key: string]: string })[];
-      }),
-    );
-  }
-
-  /**
-   * Fetches events for an unsupported token from Ethscriptions API
-   * @param hashId Token hash ID
-   */
-  fetchUnsupportedTokenEvents(hashId: string): Observable<(Event & { [key: string]: string })[]> {
-    const prefix = this.suffix.replace('_', '');
-
-    // api-v2.ethscriptions.com
-    // sepolia-api.ethscriptions.com
-    return this.http.get<any>(`https://${prefix ? (prefix + '-') : ''}api.ethscriptions.com/api/ethscriptions/${hashId}`).pipe(
-      map((res) => {
-
-        const { valid_transfers } = res;
-        // console.log('fetchUnsupportedTokenEvents', valid_transfers);
-
-        const events = valid_transfers
-        .sort((a: any, b: any) => a.timestamp > b.timestamp ? -1 : 1)
-        .map((tx: any, i: number) => {
-          const e: Event = {
-            blockHash: tx.block_hash,
-            blockNumber: tx.block_number,
-            blockTimestamp: new Date(tx.timestamp),
-            from: tx.from,
-            to: tx.to,
-            hashId,
-            sha: tx.sha,
-            id: tx.id,
-            txHash: tx.transaction_hash,
-            txId: tx.transaction_hash + '-' + tx.overall_order_number + '-' + tx.transaction_index,
-            txIndex: tx.transaction_index,
-            type: i === valid_transfers.length - 1 ? 'created' : 'transfer',
-            value: tx.sale_price,
-          };
-          return { ...e, ...tx } as (Event & { [key: string]: string });
-        });
-
-        return events;
       }),
     );
   }
@@ -1067,10 +1026,11 @@ export class DataService {
     const fetch$ = from(query).pipe(
       switchMap(({ data }: any) => {
         const phunk = data[0];
-        if (!phunk) return this.fetchUnsupportedItem(hashId);
-        return of(formatPhunkFromResponse(phunk, this.suffix));
+        return of(phunk ? formatPhunkFromResponse(phunk, this.suffix) : null);
       }),
-      switchMap((phunk: Phunk) => {
+      switchMap((phunk: Phunk | null) => {
+        // not one of our collections: show it as unsupported, with no outside lookups
+        if (!phunk) return of({ hashId, isSupported: false, consensus: false, loading: false, attributes: [] } as unknown as Phunk);
         const base = {
           ...phunk,
           consensus: true,
@@ -1213,58 +1173,6 @@ export class DataService {
         if (channel) supabase.removeChannel(channel);
       };
     });
-  }
-
-  /**
-   * Fetches data for an unsupported item
-   * @param hashId Token hash ID
-   */
-  fetchUnsupportedItem(hashId: string): Observable<Phunk> {
-    const prefix = this.suffix.replace('_', '');
-
-    const baseUrl = `https://ethscriptions-api${prefix ? ('-' + prefix) : ''}.flooredape.io`;
-
-    return this.http.get<any>(`${baseUrl}/ethscriptions/${hashId}`).pipe(
-      map((res: any) => {
-        const { result } = res;
-        const item: Phunk = {
-          slug: '',
-          hashId: result.transaction_hash,
-          tokenId: result.ethscription_number,
-          createdAt: new Date(+result.block_timestamp * 1000),
-          owner: result.current_owner,
-          prevOwner: result.previous_owner,
-          sha: result.content_sha?.replace('0x', ''),
-          loading: false,
-
-          imageUri: result.attachment_path ? `${baseUrl}${result.attachment_path}` : result.content_uri,
-          creator: result.creator,
-
-          collection: {
-            singleName: 'Ethscription',
-            name: 'Ethscriptions',
-          },
-        };
-
-        return item;
-      }),
-      catchError((err) => {
-        return of({
-          slug: '',
-          hashId,
-          tokenId: -1,
-          createdAt: new Date(),
-          owner: '',
-          prevOwner: '',
-          sha: '',
-          loading: false,
-          collection: {
-            singleName: 'Ethscription',
-            name: 'Ethscriptions',
-          }
-        } as Phunk);
-      }),
-    );
   }
 
   /**
