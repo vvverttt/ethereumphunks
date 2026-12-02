@@ -65,8 +65,8 @@ contract EtherPhunksAuctionHouseV2 is Initializable, EthscriptionsEscrower, Owna
     address payable public treasuryAddress;
 
     // Pool (LotteryV68 pattern)
-    bytes32[] private _pool;
-    mapping(bytes32 => uint256) private _poolIndex;
+    bytes32[] internal _pool;               // internal (was private) so V8 can override the emergency paths; layout unchanged
+    mapping(bytes32 => uint256) internal _poolIndex;
     mapping(bytes32 => bool) public inPool;
     mapping(bytes32 => address) public depositor;
 
@@ -170,7 +170,7 @@ contract EtherPhunksAuctionHouseV2 is Initializable, EthscriptionsEscrower, Owna
 
     // ─── Create bid ──────────────────────────────────────────
 
-    function createBid() external payable nonReentrant notBlacklisted {
+    function createBid() external payable virtual nonReentrant notBlacklisted {
         require(block.timestamp < auction.endTime, "Auction expired");
         require(!auction.settled, "Auction settled");
         require(msg.sender == tx.origin, "No contracts");
@@ -218,7 +218,7 @@ contract EtherPhunksAuctionHouseV2 is Initializable, EthscriptionsEscrower, Owna
 
     // ─── Withdraw pending returns ────────────────────────────
 
-    function withdraw() external nonReentrant notBlacklisted {
+    function withdraw() external virtual nonReentrant notBlacklisted {
         uint256 amount = pendingReturns[msg.sender];
         require(amount > 0, "Nothing to withdraw");
         pendingReturns[msg.sender] = 0;
@@ -458,7 +458,7 @@ contract EtherPhunksAuctionHouseV2 is Initializable, EthscriptionsEscrower, Owna
         }
     }
 
-    function emergencyWithdrawEthscriptionBatch(bytes32[] calldata hashIds) external onlyOwner nonReentrant {
+    function emergencyWithdrawEthscriptionBatch(bytes32[] calldata hashIds) external virtual onlyOwner nonReentrant {
         for (uint256 i = 0; i < hashIds.length; i++) {
             bytes32 hashId = hashIds[i];
             // Skip active auction logic in batch (can't easily refund inside loop)
@@ -479,7 +479,7 @@ contract EtherPhunksAuctionHouseV2 is Initializable, EthscriptionsEscrower, Owna
         }
     }
 
-    function emergencyWithdrawEthscription(bytes32 hashId) external onlyOwner nonReentrant {
+    function emergencyWithdrawEthscription(bytes32 hashId) external virtual onlyOwner nonReentrant {
         // If this is the active auction item, refund the current bidder and mark settled
         if (auction.hashId == hashId && auction.startTime != 0 && !auction.settled) {
             auction.settled = true;
@@ -524,7 +524,7 @@ contract EtherPhunksAuctionHouseV2 is Initializable, EthscriptionsEscrower, Owna
         _unpause();
     }
 
-    function redirectPendingReturns(address from, address payable to) external onlyOwner {
+    function redirectPendingReturns(address from, address payable to) external virtual onlyOwner {
         require(to != address(0), "Invalid address");
         uint256 amount = pendingReturns[from];
         require(amount > 0, "Nothing to redirect");
