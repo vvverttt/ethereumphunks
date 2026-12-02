@@ -3,7 +3,11 @@ import { Body, Controller, Get, HttpException, HttpStatus, Post, Optional } from
 import { ProcessingService } from '@/services/processing.service';
 import { BlockProcessingQueue } from '@/modules/queue/queues/block-processing.queue';
 import { StorageService } from '@/modules/storage/storage.service';
-import { l1Client } from '@/constants/ethereum';
+import { l1Client, v67NftAddress, v67Slug } from '@/constants/ethereum';
+import { parseAbi } from 'viem';
+
+const TOKEN_IMAGE_ABI = parseAbi(['function tokenImage(uint256 tokenId) view returns (string)']);
+const MAX_IMAGE_BYTES = 120_000;
 
 const HEALTH_BLOCK_GAP_THRESHOLD = Number(process.env.HEALTH_BLOCK_GAP_THRESHOLD || 10);
 const HEALTH_CHAIN_ID = Number(process.env.CHAIN_ID);
@@ -61,6 +65,49 @@ export class AppController {
   @Post('reindex-transaction')
   async reindexTransaction(@Body() body: { hash: `0x${string}` }): Promise<void> {
     return await this.processingSvc.processSingleTransaction(body.hash);
+  }
+
+  /**
+   * Copies QuantumPhunks (v67) pictures from the NFT contract into the site's image storage.
+   * For when an image was fixed on-chain (setTokenImage / setTokenImageBatch) and the site still
+   * shows the old one. Reads each token's image from the contract, finds its row's image key (sha),
+   * and replaces static/images/{sha}, reading it back to confirm. Already-matching files are left.
+   *
+   *   POST /admin/v67/sync-images   x-admin-key: …   { "tokenIds": [3, 6, 66], "dryRun": true }
+   */
+  @Post('v67/sync-images')
+  async syncV67Images(@Body() body: { tokenIds: number[]; dryRun?: boolean }) {
+    const ids = [...new Set((body?.tokenIds || []).map(Number))];
+    if (!ids.length || ids.length > 300 || ids.some((n) => !Number.isInteger(n) || n < 0)) {
+      throw new HttpException('tokenIds: 1–300 whole numbers', HttpStatus.BAD_REQUEST);
+    }
+    if (!v67NftAddress) throw new HttpException('v67 NFT address not configured', HttpStatus.SERVICE_UNAVAILABLE);
+    const dryRun = body?.dryRun === true;
+    const result = { dryRun, updated: [] as number[], wouldUpdate: [] as number[], unchanged: [] as number[], failed: [] as { tokenId: number; error: string }[] };
+
+    for (const tokenId of ids) {
+      try {
+        const uri = await l1Client.readContract({
+          address: v67NftAddress as `0x${string}`, abi: TOKEN_IMAGE_ABI, functionName: 'tokenImage', args: [BigInt(tokenId)],
+        }) as string;
+        const prefix = 'data:image/png;base64,';
+        if (!uri?.startsWith(prefix)) throw new Error('on-chain image is not a base64 PNG');
+        const png = Buffer.from(uri.slice(prefix.length), 'base64');
+        if (!png.length || png.length > MAX_IMAGE_BYTES) throw new Error(`image size ${png.length} out of range`);
+        if (png.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new Error('not a PNG');
+
+        const row = await this.storageSvc.getEthscriptionBySlugAndTokenId(v67Slug, tokenId);
+        if (!row?.sha) throw new Error('no row / image key for this token');
+
+        const r = await this.storageSvc.putStaticImage(row.sha, png, dryRun);
+        if (r === 'updated') result.updated.push(tokenId);
+        else if (r === 'would-update') result.wouldUpdate.push(tokenId);
+        else result.unchanged.push(tokenId);
+      } catch (e: any) {
+        result.failed.push({ tokenId, error: String(e?.message || e).slice(0, 200) });
+      }
+    }
+    return { ...result, counts: { updated: result.updated.length, wouldUpdate: result.wouldUpdate.length, unchanged: result.unchanged.length, failed: result.failed.length } };
   }
 
   /**

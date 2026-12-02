@@ -153,6 +153,11 @@ export class NftService {
     }
 
     await this.storageSvc.updateEthscriptionOwner(row.hashId, fromAddr, toAddr);
+    // QP market V4 (live 2026-12-01): a listing is bound to the token's ownership epoch, so once
+    // the token moves the listing can never be bought again — it is dead on-chain even though no
+    // market event fires. Drop it here so the site never shows it as for sale. (A sale also
+    // transfers; PhunkBought removes the same row again, which is a no-op.)
+    await this.storageSvc.removeListing(row.hashId);
     return this.buildEvent(txn, createdAt, log, 'transfer', row.hashId, fromAddr, toAddr);
   }
 
@@ -171,6 +176,15 @@ export class NftService {
 
     const { eventName } = decoded;
     const a = decoded.args as any;
+
+    // V4: the seller cancelled every listing at once (bumps their nonce). Not per-token, so it is
+    // handled before the collection lookup: drop all of that seller's listings in our collections.
+    if (eventName === 'AllOffersCancelled') {
+      const n = await this.storageSvc.removeListingsBySeller(String(a.seller), [...new Set(erc721Collections.values())]);
+      if (n) Logger.log('AllOffersCancelled', `${a.seller}: removed ${n} listing(s)`);
+      return null;
+    }
+
     const slug = this.slugOf(a?.collection);
     if (!eventName || !slug) return null;
 

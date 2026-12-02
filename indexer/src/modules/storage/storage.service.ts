@@ -203,6 +203,39 @@ export class StorageService implements OnModuleInit {
   }
 
   /**
+   * Removes every listing a seller made in the given collections (QP market V4
+   * `cancelAllOffers`). Only rows whose item belongs to one of `slugs` are touched, so the
+   * seller's ethscriptions-market listings are never affected.
+   * @returns how many listings were removed
+   */
+  async removeListingsBySeller(seller: string, slugs: string[]): Promise<number> {
+    if (!slugs.length) return 0;
+    const { data: rows, error } = await this.supabase
+      .from('listings' + this.suffix)
+      .select('hashId')
+      .eq('listedBy', seller.toLowerCase());
+    if (error) throw error;
+    const hashIds = (rows || []).map((r: any) => r.hashId);
+    if (!hashIds.length) return 0;
+
+    const { data: items, error: e2 } = await this.supabase
+      .from('ethscriptions' + this.suffix)
+      .select('hashId')
+      .in('hashId', hashIds)
+      .in('slug', slugs);
+    if (e2) throw e2;
+    const ours = (items || []).map((r: any) => r.hashId);
+    if (!ours.length) return 0;
+
+    const { error: e3 } = await this.supabase
+      .from('listings' + this.suffix)
+      .delete()
+      .in('hashId', ours);
+    if (e3) throw e3;
+    return ours.length;
+  }
+
+  /**
    * Returns the owner (per our indexer) of every item currently listed for sale.
    * Used by the consensus reconciler to cross-check listings against the protocol.
    */
@@ -505,6 +538,30 @@ export class StorageService implements OnModuleInit {
     const buffer = Buffer.from(await data.arrayBuffer());
 
     return { buffer, mimeType };
+  }
+
+  /**
+   * Writes an item's picture into the `static` bucket the site reads (images/{sha}, no extension),
+   * replacing what is there, then reads it back.
+   * @returns 'unchanged' when the stored bytes already match, 'updated' when written and
+   *          confirmed, or throws when the write or the read-back fails.
+   */
+  async putStaticImage(sha: string, png: Buffer, dryRun = false): Promise<'unchanged' | 'updated' | 'would-update'> {
+    const path = `images/${sha}`;
+    const current = await this.supabase.storage.from('static').download(path);
+    if (!current.error && current.data) {
+      const have = Buffer.from(await current.data.arrayBuffer());
+      if (have.equals(png)) return 'unchanged';
+    }
+    if (dryRun) return 'would-update';
+    const { error } = await this.supabase.storage.from('static')
+      .upload(path, png, { upsert: true, contentType: 'image/png', cacheControl: '3600' });
+    if (error) throw new Error(`upload ${sha}: ${error.message}`);
+    const check = await this.supabase.storage.from('static').download(path);
+    if (check.error || !check.data || !Buffer.from(await check.data.arrayBuffer()).equals(png)) {
+      throw new Error(`read-back ${sha}: stored bytes don't match`);
+    }
+    return 'updated';
   }
 
   /**
