@@ -134,12 +134,12 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
     function _traitKey(string memory t, string memory v) internal pure returns (bytes32) { return keccak256(abi.encode("TRAIT", t, v)); }
 
     // ===================== Listings =====================
-    function offerPhunkForSale(address c, uint256 id, uint256 minWei) external active(c) nonReentrant {
+    function offerPhunkForSale(address c, uint256 id, uint256 minWei) external virtual active(c) nonReentrant {
         if (ICollection(c).ownerOf(id) != msg.sender) revert NotTokenOwner();
         offers[c][id] = Offer(true, msg.sender, minWei, address(0));
         emit PhunkOffered(c, id, minWei, address(0));
     }
-    function offerPhunkForSaleToAddress(address c, uint256 id, uint256 minWei, address to) external active(c) nonReentrant {
+    function offerPhunkForSaleToAddress(address c, uint256 id, uint256 minWei, address to) external virtual active(c) nonReentrant {
         if (ICollection(c).ownerOf(id) != msg.sender) revert NotTokenOwner();
         offers[c][id] = Offer(true, msg.sender, minWei, to);
         emit PhunkOffered(c, id, minWei, to);
@@ -153,7 +153,7 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
     // ===================== Buy =====================
     // buyer's own-bid refund is written after the (trusted, callback-free) NFT transfer, under nonReentrant — benign.
     // slither-disable-next-line reentrancy-no-eth,reentrancy-benign
-    function buyPhunk(address c, uint256 id) external payable active(c) nonReentrant {
+    function buyPhunk(address c, uint256 id) external payable virtual active(c) nonReentrant {
         Offer memory o = offers[c][id];
         if (!o.isForSale) revert NotForSale();
         if (o.onlySellTo != address(0) && o.onlySellTo != msg.sender) revert OnlySellToMismatch();
@@ -185,7 +185,7 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
         address[] calldata cs,
         uint256[] calldata ids,
         uint256[] calldata maxPrices
-    ) external payable nonReentrant {
+    ) external payable virtual nonReentrant {
         uint256 n = cs.length;
         if (n == 0 || n != ids.length || n != maxPrices.length) revert BadBatch();
         if (marketPaused) revert MarketIsPaused();
@@ -362,5 +362,6 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
     }
 
     // 38 -> 36: V3 appends lowPriceThreshold and lowPriceBps.
-    uint256[36] private __gap;
+    // 36 -> 32: V4 appends sellerNonce, _offerNonce, _offerEpoch, transferCountEnabled.
+    uint256[32] private __gap;
 }
