@@ -176,3 +176,55 @@
     }
   }
 }
+
+// ── Top bar (listings): groups in a row above the grid, each opening as a dropdown ──
+:host(.top) {
+  height: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .8rem;
+  padding: 1.2rem 1.2rem;
+  border-right: none;
+  border-bottom: .1rem solid rgba(var(--highlight), .25);
+
+  .filters-head {
+    padding: 0 .6rem 0 0;
+  }
+
+  .filter-group {
+    position: relative;
+    border-top: none;
+
+    .group-header {
+      width: auto;
+      padding: .7rem 1rem;
+      gap: .6rem;
+      font-size: 1.3rem;
+      background-color: rgba(var(--highlight), .08);
+      border: .1rem solid rgba(var(--highlight), .25);
+      &:hover { border-color: rgba(var(--highlight), .7); }
+    }
+
+    &.open .group-header { border-color: rgba(var(--highlight), 1); }
+
+    .group-panel {
+      position: absolute;
+      top: calc(100% + .4rem);
+      left: 0;
+      z-index: 30;
+      width: 26rem;
+      max-height: 40rem;
+      overflow-y: auto;
+      padding: 1rem;
+      background-color: rgba(var(--background), 1);
+      border: .1rem solid rgba(var(--highlight), .6);
+      box-shadow: 0 .8rem 2.4rem rgba(0, 0, 0, .5);
+    }
+
+    .group-options { padding: 0; }
+  }
+
+  // the last groups open leftwards so their panel stays on screen
+  .filter-group:nth-last-child(-n + 3) .group-panel { left: auto; right: 0; }
+}

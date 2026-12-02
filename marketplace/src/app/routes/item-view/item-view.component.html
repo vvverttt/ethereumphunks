@@ -72,8 +72,12 @@
                 }
 
                 <!-- Value (Listing) -->
-                @if (phunk.listing?.listed && phunk.listing?.minValue; as value) {
+                @if (liveListing(phunk)?.listed && liveListing(phunk)?.minValue; as value) {
                   <p>{{ phunk.collection?.singleName }} {{ t('isForSaleFor') }} <span class="highlight">{{ (value | weiToEth) }} ETH</span>@if (usd$ | async; as usd) {<span class="bold"> ({{ ((value | weiToEth) * usd) | fiat }})</span>}.</p>
+                } @else if (phunk.listing?.listed && listingDead()) {
+                  <!-- QP market V4: the token moved after it was listed, so that listing can't be bought -->
+                  <p>{{ phunk.collection?.singleName }} {{ t('isNotForSale') }}</p>
+                  <p class="dead-listing-note">{{ t('listingDeadNote') }}</p>
                 } @else if (!phunk.isSupported) {
                   <p>{{ phunk.collection?.singleName }} {{ t('isNotSupported') }}</p>
                 } @else if (isPoolItem(phunk)) {
@@ -144,7 +148,7 @@
 
                         <!-- Buy button -->
                         @if (
-                          phunk.listing &&
+                          liveListing(phunk) &&
                           ((
                           phunk.isEscrowed &&
                           (phunk.prevOwner | lowercase) !== (address | lowercase)
@@ -160,6 +164,11 @@
                             <span>{{ t('buy') }}</span>
                             <ng-container *ngTemplateOutlet="pending; context:{ $implicit: 'buyPhunk' }" />
                           </button>
+                          @if (cart.canAdd(phunk)) {
+                            <button class="add-to-cart" [class.in]="cart.has(phunk.hashId)" (click)="cart.toggle(phunk, phunk.collection?.name || '')">
+                              <span>{{ cart.has(phunk.hashId) ? t('cartRemove') : t('cartAdd') }}</span>
+                            </button>
+                          }
                         }
 
                         <!-- Auction House Buy Now (pool item, fixed tier price — auctions disabled) -->
@@ -293,7 +302,7 @@
 
                         <!-- Delist button -->
                         @if (
-                          phunk.listing &&
+                          liveListing(phunk) &&
                           ((
                           (phunk.isEscrowed &&
                           (phunk.prevOwner | lowercase) === (address | lowercase)) ||

@@ -25,6 +25,7 @@ import { tap } from 'rxjs';
     TitleCasePipe,
   ],
   templateUrl: './market-filters.component.html',
+  host: { '[class.top]': 'top()' },
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./market-filters.component.scss']
 })
@@ -32,6 +33,8 @@ import { tap } from 'rxjs';
 export class MarketFiltersComponent {
 
   slug = input.required<string | undefined>();
+  /** Lay the groups out as a row above the grid (listings) instead of the left rail. */
+  top = input(false);
 
   filterData: { [key: string]: string[] | number[] } = {};
   objectKeys = Object.keys;

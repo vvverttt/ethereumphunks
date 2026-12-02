@@ -1,0 +1,54 @@
+@if (cart.connected() && cart.count() && !cart.open()) {
+  <button type="button" class="cart-fab" (click)="cart.open.set(true)" [attr.aria-label]="t('cartOpen')">
+    <svg viewBox="0 0 11 10" width="18" height="16" aria-hidden="true"><path d="M0 0h2v1H0zM2 1h1v5H2zM3 1h8v1H3zM10 2h1v3h-1zM3 5h7v1H3zM3 7h1v1H3zM2 8h1v2H2zM4 8h1v2H4zM3 10h1v0H3zM8 7h1v1H8zM7 8h1v2H7zM9 8h1v2H9z" fill="currentColor"/></svg>
+    <span class="n">{{ cart.count() }}</span>
+    <span class="total">{{ (cart.totalWei().toString() | weiToEth) | number : '1.0-4' }}Ξ</span>
+  </button>
+}
+
+@if (cart.open() && cart.connected()) {
+  <div class="cart-backdrop" (click)="cart.open.set(false)"></div>
+  <aside class="cart-drawer" role="dialog" aria-modal="true" [attr.aria-label]="t('cartTitle')">
+    <header>
+      <h2>{{ t('cartTitle') }} <span class="count">({{ cart.count() }})</span></h2>
+      <button type="button" class="x" (click)="cart.open.set(false)" [attr.aria-label]="t('packClose')">×</button>
+    </header>
+
+    @if (cart.count()) {
+      <ul class="lines">
+        @for (i of cart.items(); track i.hashId) {
+          <li [class.problem]="cart.problems()[i.hashId]">
+            <a class="thumb" [routerLink]="asLink(i) | itemLink" (click)="cart.open.set(false)"><app-phunk-image [sha]="i.sha" /></a>
+            <div class="info">
+              <a class="name" [routerLink]="asLink(i) | itemLink" (click)="cart.open.set(false)">{{ i.name }} #{{ i.tokenId | tokenNumber: i.slug }}</a>
+              @if (cart.problems()[i.hashId]; as why) { <span class="why">{{ why }}</span> }
+            </div>
+            <div class="price">
+              <span>{{ (i.listing.minValue | weiToEth) | number : '1.0-5' }}Ξ</span>
+              @if (usd$ | async; as usd) { <span class="fiat">{{ ((i.listing.minValue | weiToEth) * usd) | fiat: 'short' }}</span> }
+            </div>
+            <button type="button" class="rm" (click)="cart.remove(i.hashId)" [attr.aria-label]="t('cartRemove')">×</button>
+          </li>
+        }
+      </ul>
+
+      <footer>
+        <div class="sum">
+          <span>{{ t('cartTotal') }}</span>
+          <span class="v">{{ (cart.totalWei().toString() | weiToEth) | number : '1.0-5' }}Ξ@if (usd$ | async; as usd) { <span class="fiat">{{ ((cart.totalWei().toString() | weiToEth) * usd) | fiat }}</span>}</span>
+        </div>
+        <p class="note">{{ t('cartNote') }}</p>
+        @if (connected$ | async) {
+          <button type="button" class="checkout" [disabled]="cart.busy()" (click)="cart.checkout()">
+            {{ cart.busy() ? t('cartCheckingOut') : t('cartCheckout') }}
+          </button>
+        } @else {
+          <p class="connect">{{ t('cartConnect') }}</p>
+        }
+        <button type="button" class="clear" [disabled]="cart.busy()" (click)="cart.clear()">{{ t('cartClear') }}</button>
+      </footer>
+    } @else {
+      <p class="empty">{{ t('cartEmpty') }}</p>
+    }
+  </aside>
+}

@@ -55,6 +55,7 @@ import { setChat } from '@/state/actions/chat.actions';
 import { environment } from 'src/environments/environment';
 
 import { ERC721C_CONTRACTS, ERC721C_CONTRACT_SETS, isErc721c, slugFromContract } from '@/constants/erc721c';
+import { CartService } from '@/services/cart.service';
 
 interface ActionsState {
   sell: boolean;
@@ -131,6 +132,7 @@ export class ItemViewComponent {
 
   // ERC-721C collections (slug -> NFT contract). Shared with routing + the item-link pipe.
   readonly erc721cContracts = ERC721C_CONTRACTS;
+  readonly cart = inject(CartService);
 
   // Temporary: only quantumphunks.eth may place bids on ERC-721C collections for now.
   readonly qpBidderAllowed = '0x19d57a31b982d3d75c16358795a4d19c803e4a72';
@@ -878,6 +880,25 @@ export class ItemViewComponent {
     return currentBlock > 0 && currentBlock < ready ? ready - currentBlock : 0;
   }
 
+  /**
+   * QP market V4: the item's listing still sits in our data, but its token moved after it was
+   * listed (or the seller cancelled all), so the contract will never sell it. Read on-chain.
+   */
+  listingDead = signal(false);
+  private listingDeadFor = '';
+
+  /** The listing to act on: null when it is dead on-chain (shown as not for sale). */
+  liveListing(phunk: Phunk) {
+    return this.listingDead() && this.listingDeadFor === phunk?.hashId ? null : phunk?.listing;
+  }
+
+  private async checkListingLive(phunk: Phunk, set: { marketplace: string; nft: string }): Promise<void> {
+    if (!phunk.listing?.listed) { this.listingDead.set(false); return; }
+    const live = await this.web3Svc.qpIsOfferLive(set.marketplace, set.nft, this.posTokenId(phunk));
+    this.listingDeadFor = phunk.hashId;
+    this.listingDead.set(live === false);   // unreadable = trust the listing; the buy re-checks
+  }
+
   async loadCurrentBid(phunk: Phunk): Promise<void> {
     this.bidKeyOwner = null;
     if (!phunk?.hashId || !phunk?.owner) {
@@ -886,6 +907,7 @@ export class ItemViewComponent {
     }
     const set = this.qpSet(phunk);
     if (set) {
+      void this.checkListingLive(phunk, set);
       // ERC-721C: bids live on the QP market, keyed by (collection, tokenId) — no orphan logic.
       const b = await this.web3Svc.qpGetBid(set.marketplace, set.nft, this.posTokenId(phunk));
       this.currentBid.set(b && b.hasBid
@@ -1066,6 +1088,11 @@ export class ItemViewComponent {
         // ERC-721C: read the exact on-chain price (avoid JS number precision loss) and buy on the QP market.
         const offer = await this.web3Svc.qpGetOffer(set.marketplace, set.nft, this.posTokenId(phunk));
         if (!offer || !offer.isForSale) throw new Error(this.t('itemNotForSale'));
+        if ((await this.web3Svc.qpIsOfferLive(set.marketplace, set.nft, this.posTokenId(phunk))) === false) {
+          this.listingDeadFor = phunk.hashId;
+          this.listingDead.set(true);
+          throw new Error(this.t('listingDeadNote'));
+        }
         hash = await this.web3Svc.qpBuy(set.marketplace, set.nft, this.posTokenId(phunk), offer.minValue.toString());
       } else {
         const targetMarket = this.web3Svc.resolveMarketAddress({ owner: phunk.owner });

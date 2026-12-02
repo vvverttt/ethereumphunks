@@ -18,6 +18,7 @@
 // 3. Base stuff
 @use 'base/base';
 @use 'base/fonts';
+@use 'base/pack';      // blister-pack colours + layout (written by design/blister-pack/editor)
 @use 'base/typography';
 @use 'base/helpers';
 @use 'base/components';

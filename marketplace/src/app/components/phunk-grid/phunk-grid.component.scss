@@ -284,3 +284,451 @@
 .item-link {
   text-decoration: none;
 }
+
+// Dead QP-market listing (token moved after listing, V4): grey like a dead bid.
+:host .item.dead-listing .image-wrapper { background-color: rgba(150, 150, 150, 1); }
+
+// ── Blister packs (For sale) ────────────────────────────────────────────────────
+// One pre-rendered card per collection (assets/pack/pack-<slug>.png, built from the Procreate
+// layers by design/blister-pack/build_packs.py). Positions are --pk-* variables in % of that
+// 560x600 card, set in scss/base/_pack.scss, which the pack editor writes
+// (design/blister-pack/editor: python serve.py -> http://127.0.0.1:8791).
+:host(.packs) {
+  // a store pegboard behind the packs: rows of small holes
+  background-image: radial-gradient(circle, rgba(0, 0, 0, .22) 0 .15rem, transparent .2rem);
+  background-size: 2.2rem 2.2rem;
+  background-position: .6rem .6rem;
+  padding: 1.6rem 1.2rem;
+
+  // listings page: smaller packs, up to 10 per row (the collection page's fixed rows are below)
+  grid-template-columns: repeat(auto-fill, minmax(max(12.5rem, calc((100% - 9 * 1.2rem) / 10)), 1fr)) !important;
+  gap: 2.2rem 1.2rem;
+
+  @media (max-width: $mobile) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 1.6rem .6rem;
+  }
+
+  .pack-label { font-size: 1.2rem; }
+
+  .item-link { display: block; color: inherit; }
+
+  // in the grid the pack hangs on its peg: tilting swings it around that point, no lift
+  .pack { transform-origin: 55.3% 8.25%; --lift: 0; }
+
+
+
+  .pack-label {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 .6rem;
+    margin-top: .2rem;
+    font-size: 1.3rem;
+    text-align: center;
+    color: rgba(var(--text-color), 1);
+
+    .num { font-weight: 700; color: rgba(var(--dark-text), 1); }
+    .fiat { opacity: .7; }
+    .dead { color: rgba(210, 90, 90, 1); font-weight: 700; text-transform: uppercase; font-size: 1.1rem; }
+  }
+
+  .item.dead-listing .pack { filter: grayscale(1); opacity: .55; }
+
+  // [packRows]: two rows (collection page). Fixed columns per width, and every
+  // item past rows x columns hidden, so the section always ends on a full last row.
+  &.pack-rows {
+    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+    gap: 2.4rem 1.2rem;
+    .item:nth-child(n + 15) { display: none; }
+
+    @media (max-width: 1200px) {
+      grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+      .item:nth-child(n + 13) { display: none; }
+    }
+    @media (max-width: 1000px) {
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      .item:nth-child(n + 9) { display: none; }
+    }
+    @media (max-width: $mobile) {
+      grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+      gap: 1.6rem .6rem;
+      .item:nth-child(n + 7) { display: none; }
+    }
+  }
+
+  .item { position: relative; }
+
+  // "Zoom" sticker on the pack's bottom-left corner (over the barcode). The anchor is a box the
+  // size of the pack, so the sticker lands in the same spot on every tile.
+  .pack-zoom-anchor {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    aspect-ratio: 560 / 600;
+    pointer-events: none;
+    container-type: inline-size;
+  }
+  // the peg: a metal rod end. The hook is a J: a channel down from the top, curling into a chamber
+  // on the left. Hanging by gravity, the card drops until the top of that chamber rests on the peg.
+  .pack-peg {
+    position: absolute;
+    left: 55.3%;
+    top: 8.25%;
+    width: 3.4%;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff 0 12%, #d9dde2 22%, #8c949c 60%, #4a5056 100%);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .45), .12rem .2rem .2rem rgba(0, 0, 0, .45);
+  }
+
+  // small magnifier on the barcode corner: shows on hover (always on touch screens)
+  .pack-zoom {
+    pointer-events: auto;
+    position: absolute;
+    left: 10.5%;
+    bottom: 4.6%;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    padding: 1.2cqw;
+    border: 0;
+    border-radius: 0;
+    background: var(--pack-card);
+    color: color-mix(in srgb, var(--pack-card) 11%, black);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--pack-card) 31%, black);
+    cursor: zoom-in;
+    opacity: 0;
+    transition: opacity .15s ease;
+    svg { width: 4cqw; height: 4cqw; display: block; }
+    span { display: none; }
+    &:hover, &:focus-visible { background: #fff; opacity: 1; }
+  }
+  .item:hover .pack-zoom, .pack-zoom:focus-visible { opacity: 1; }
+
+  // add to cart: a tag on the pack's bottom edge, right of the zoom; stays visible once in the cart
+  .pack-cart {
+    pointer-events: auto;
+    position: absolute;
+    left: 18%;
+    bottom: 4.6%;
+    z-index: 2;
+    padding: 1.1cqw 1.8cqw;
+    border: 0;
+    border-radius: 0;
+    background: var(--pack-card);
+    color: color-mix(in srgb, var(--pack-card) 11%, black);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--pack-card) 31%, black);
+    font-family: var(--secondary-font-stack);
+    font-size: 3.2cqw;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity .15s ease;
+    white-space: nowrap;
+    &:hover, &:focus-visible { background: #fff; opacity: 1; }
+    &.in { opacity: 1; background: rgba(var(--pink), 1); color: rgba(var(--header-highlight), 1); box-shadow: none; }
+  }
+  .item:hover .pack-cart { opacity: 1; }
+  @media (hover: none) { .pack-cart { opacity: .9; } }
+  @media (hover: none) { .pack-zoom { opacity: .9; } }
+}
+
+// light on the blister: a glow under the pointer and a sheen that slides across the plastic,
+// stronger over the window. Lives on every pack (grid tiles and the viewer).
+.pack .pack-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: calc(.15 + var(--hover, 0) * .85);
+  background:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 38%),
+    linear-gradient(115deg,
+      rgba(255, 255, 255, 0) calc(var(--mx, 50%) - 30%),
+      rgba(255, 255, 255, .16) calc(var(--mx, 50%) - 8%),
+      rgba(255, 255, 255, .32) var(--mx, 50%),
+      rgba(255, 255, 255, 0) calc(var(--mx, 50%) + 12%));
+  // the blister window (frame + plastic) only, so the card print stays matte
+  clip-path: inset(23.3% 5.7% 16.7% 4.3% round 1.2%);
+}
+
+// ── Zoom viewer ──
+.pack-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 100001;
+  display: grid;
+  place-items: center;
+  padding: max(2rem, env(safe-area-inset-top, 0px)) 1.6rem max(2rem, env(safe-area-inset-bottom, 0px));
+  background: rgba(0, 0, 0, .82);
+  backdrop-filter: blur(6px);
+  cursor: zoom-out;
+
+  .viewer-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.2rem;
+    cursor: default;
+  }
+
+  .pack.big {
+    width: min(86vw, calc((100svh - 18rem) * 280 / 300), 56rem);
+    touch-action: none;   // dragging a finger tilts the pack instead of scrolling
+  }
+
+  .viewer-info {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 1rem;
+    font-size: 1.6rem;
+    color: #fff;
+    .num { font-weight: 700; }
+    .fiat { opacity: .7; }
+    .dead { color: rgba(210, 90, 90, 1); font-weight: 700; text-transform: uppercase; }
+  }
+
+  .viewer-actions {
+    display: flex;
+    gap: 1rem;
+    a, button {
+      padding: .9rem 1.6rem;
+      font-family: var(--secondary-font-stack);
+      font-size: 1.2rem;
+      border: 0;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .open { background: rgba(var(--pink), 1); color: rgba(var(--header-highlight), 1); }
+    .close { background: rgba(255, 255, 255, .12); color: #fff; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pack { transform: none !important; }
+}
+
+// The pack itself (grid tiles and the viewer). Top level, not under :host, because the viewer
+// is moved to <body> and keeps only its scoping attribute.
+.pack {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 280 / 300;
+  // tilt + lift from PackTiltDirective (--rx/--ry/--hover, eased in JS)
+  transform: perspective(900px) translateY(calc(var(--hover, 0) * var(--lift, -4px))) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
+  will-change: transform;
+
+  .pack-card {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  // the collection's own logo (as in the collection dropdown), where the artwork had its icon
+  .pack-logo {
+    position: absolute;
+    left: var(--pk-logo-left);
+    top: var(--pk-logo-top);
+    width: var(--pk-logo-width);
+    aspect-ratio: 1;
+    object-fit: contain;
+    image-rendering: pixelated;
+  }
+
+  // market the item trades on, top right
+  .pack-market {
+    position: absolute;
+    left: var(--pk-ep-left);
+    top: var(--pk-ep-top);
+    width: var(--pk-ep-width);
+    height: var(--pk-ep-height);
+    object-fit: contain;
+    object-position: center;
+
+    &.ep { image-rendering: pixelated; }
+
+    // our logo is a wide wordmark: the whole top-right panel (67.1%-90.9%), never the hook gap
+    &:not(.ep) {
+      left: var(--pk-qp-left);
+      top: var(--pk-qp-top);
+      width: var(--pk-qp-width);
+      height: var(--pk-qp-height);
+      object-position: center;
+    }
+  }
+
+  // collection name, solid pixel letters in the card's darkest tone (11%)
+  .pack-title {
+    position: absolute;
+    left: var(--pk-title-left);
+    top: var(--pk-title-top);
+    display: flex;
+    flex-direction: column;
+    font-family: var(--secondary-font-stack);
+    line-height: var(--pk-title-line);
+    color: color-mix(in srgb, var(--pack-card) 11%, black);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  // the tab under the hook: the item's type and its rarity, on the tab's own colour (59%)
+  .pack-tag {
+    position: absolute;
+    left: var(--pk-tag-left);
+    top: var(--pk-tag-top);
+    transform: translate(-50%, -50%);
+    padding: .5cqw 1.6cqw;
+    background: color-mix(in srgb, var(--pack-card) 59%, black);
+    font-family: var(--secondary-font-stack);
+    font-size: var(--pk-tag-size);
+    line-height: 1.2;
+    letter-spacing: .06em;
+    color: var(--pack-card);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  // the item in the window: one Phunk pixel = 1/24 of the box, shadow one pixel down-right
+  .pack-art {
+    position: absolute;
+    left: var(--pk-art-left);
+    top: var(--pk-art-top);
+    width: var(--pk-art-width);
+    height: var(--pk-art-height);
+    container-type: inline-size;
+
+    app-phunk-image {
+      display: block;
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(calc(100cqw / 24) calc(100cqw / 24) 0 color-mix(in srgb, var(--pack-card) 72%, black));
+    }
+  }
+}
+
+// ── Flip to the back (viewer) ──
+.pack-viewer {
+  .pack.big { cursor: pointer; }
+  .pack.big:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
+
+  .flipper {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transition: transform .6s cubic-bezier(.3, .7, .3, 1);
+  }
+  .pack.big.flipped .flipper { transform: rotateY(180deg); }
+
+  .face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .face.back { transform: rotateY(180deg); }
+
+  // printed on the cardboard: below the hook, inside the card's edges
+  .back-print {
+    position: absolute;
+    // the card spans 11.8%-90.9%; on the back its shaded edge is on the left
+    left: 18%;
+    right: 13%;
+    top: 17%;
+    bottom: 9%;
+    display: flex;
+    flex-direction: column;
+    gap: 1.6cqw;
+    font-family: var(--secondary-font-stack);
+    color: color-mix(in srgb, var(--pack-card) 11%, black);
+    overflow: hidden;
+  }
+
+  .back-head {
+    display: flex;
+    align-items: center;
+    gap: 2cqw;
+    padding-bottom: 1.6cqw;
+    border-bottom: .5cqw solid color-mix(in srgb, var(--pack-card) 31%, black);
+
+    .back-logo { width: 9cqw; height: 9cqw; image-rendering: pixelated; object-fit: contain; }
+    .back-name { display: flex; flex-direction: column; gap: .6cqw; min-width: 0; }
+    .coll { font-size: 3.6cqw; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .no { font-size: 5cqw; line-height: 1; }
+  }
+
+  // Ethscriptions lockup, or the Ethereum diamond + ERC-721(C), printed in the card's ink
+  .back-standard {
+    display: flex;
+    align-items: center;
+    gap: 1.6cqw;
+    font-size: 3cqw;
+
+    .mark {
+      display: block;
+      background: color-mix(in srgb, var(--pack-card) 11%, black);
+      -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+      -webkit-mask-size: contain; mask-size: contain;
+    }
+    .mark.eths { width: 30cqw; aspect-ratio: 100 / 16.408; -webkit-mask-image: url('/assets/ethscriptions-lockup.svg'); mask-image: url('/assets/ethscriptions-lockup.svg'); }
+    .mark.eth { width: 3.4cqw; aspect-ratio: 15 / 24; -webkit-mask-image: url('/assets/ethereum-diamond.svg'); mask-image: url('/assets/ethereum-diamond.svg'); }
+  }
+
+  .back-facts {
+    margin: 0;
+    display: grid;
+    gap: .9cqw;
+    font-size: 2.5cqw;
+
+    div { display: flex; justify-content: space-between; gap: 2cqw; }
+    dt { opacity: .7; }
+    dd { margin: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  }
+
+  .back-traits-title {
+    font-size: 2.5cqw;
+    padding: 1cqw 1.4cqw;
+    background: color-mix(in srgb, var(--pack-card) 59%, black);
+    color: var(--pack-card);
+  }
+
+  .back-traits {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: grid;
+    align-content: start;
+    gap: .7cqw;
+    font-size: 2.3cqw;
+
+    li {
+      display: grid;
+      grid-template-columns: minmax(0, 4fr) minmax(0, 6fr) auto;
+      gap: 1.4cqw;
+      padding-bottom: .7cqw;
+      border-bottom: .25cqw dotted color-mix(in srgb, var(--pack-card) 40%, black);
+    }
+    .k { opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .p { text-align: right; font-variant-numeric: tabular-nums; }
+  }
+
+  .back-foot { font-size: 2cqw; text-align: center; opacity: .75; }
+
+  .viewer-actions .flip { background: #fff; color: #111; }
+  .viewer-actions .add { background: rgba(var(--pink), 1); color: rgba(var(--header-highlight), 1); }
+  .viewer-actions .add.in { background: rgba(255, 255, 255, .12); color: #fff; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pack-viewer .flipper { transition: none; }
+}

@@ -362,6 +362,14 @@
   flex-shrink: 0;
 }
 
+// Listings: filters as a bar across the top, the packs get the full width.
+.market-body.top {
+  flex-direction: column;
+  gap: 1.6rem;
+
+  .filter-wrapper { width: 100%; }
+}
+
 // Toggle is desktop-hidden; the rail is always open there.
 .mobile-filters-toggle {
   display: none;

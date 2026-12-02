@@ -66,6 +66,7 @@
           ((marketType === 'owned' || marketType === 'all') && (viewType === 'market' || viewType === 'owned'))
         ) && phunk.bid
       "
+      [class.dead-listing]="isDeadListing(phunk)"
       [class.dead-bid]="
         (
           marketType === 'bids' ||
@@ -87,11 +88,29 @@
         class="item-link"
         [routerLink]="phunk | itemLink">
 
+        @if (pack) {
+          <!-- Blister pack (design/blister-pack): the card in this collection's colours, the
+               item in the window, its collection name and type printed on the card. -->
+          <div class="pack" packTilt [packTiltMax]="7">
+            <ng-container *ngTemplateOutlet="packBody; context: { $implicit: phunk }" />
+          </div>
+          <div class="pack-label">
+            <span class="num">#{{ phunk.tokenId | tokenNumber: phunk.slug }}</span>
+            @if (displayListing(phunk); as listing) {
+              @if (isDeadListing(phunk)) {
+                <span class="dead">{{ t('gridDeadListing') }}</span>
+              } @else {
+                <span class="price">{{ (listing.minValue | weiToEth) | number : '1.0-5' }}Ξ</span>@if (usd$ | async; as usd) {<span class="fiat">{{ ((listing.minValue | weiToEth) * usd) | fiat: 'short' }}</span>}
+              }
+            }
+          </div>
+        } @else {
         <div class="image-wrapper">
           <app-phunk-image [sha]="phunk.sha" />
         </div>
+        }
 
-        @if (showLabels && (viewType === 'market' || viewType === 'owned')) {
+        @if (!pack && showLabels && (viewType === 'market' || viewType === 'owned')) {
           <div class="labels-wrapper">
             <div class="label">#{{ phunk.tokenId | tokenNumber: phunk.slug }}</div>
 
@@ -104,6 +123,9 @@
                 <p class="price" i18n>
                   <span>{{ (listing.minValue | weiToEth) | number : '1.0-5' }}Ξ</span>@if (usd$ | async; as usd) {<span class="fiat">{{ ((listing.minValue | weiToEth) * usd) | fiat: 'short' }}</span>}
                 </p>
+                @if (isDeadListing(phunk)) {
+                  <p class="dead-bid-label">{{ t('gridDeadListing') }}</p>
+                }
                 @if (showDate && listing.createdAt) {
                   <p class="tile-date">{{ listing.createdAt | timeago : true }}</p>
                 }
@@ -126,6 +148,123 @@
           </div>
         }
       </a>
+
+      @if (pack) {
+        <div class="pack-zoom-anchor">
+        <!-- the store peg the pack hangs on (stays still while the pack swings on hover) -->
+        <i class="pack-peg" aria-hidden="true"></i>
+        <button type="button" class="pack-zoom" (click)="openZoom(phunk)" [attr.aria-label]="t('packZoom')" [title]="t('packZoom')">
+          <svg viewBox="0 0 9 9" width="14" height="14" aria-hidden="true"><path d="M2 0h3v1H2zM1 1h1v1H1zM5 1h1v1H5zM0 2h1v3H0zM6 2h1v3H6zM1 5h1v1H1zM5 5h1v1H5zM2 6h3v1H2zM6 6h1v1H6zM7 7h1v1H7zM8 8h1v1H8z" fill="currentColor"/></svg>
+          <span>{{ t('packZoomShort') }}</span>
+        </button>
+        @if (cart.canAdd(phunk) && !isDeadListing(phunk)) {
+          <button type="button" class="pack-cart" [class.in]="cart.has(phunk.hashId)" (click)="cart.toggle(phunk, packTitle)"
+                  [attr.aria-pressed]="cart.has(phunk.hashId)"
+                  [attr.aria-label]="cart.has(phunk.hashId) ? t('cartRemove') : t('cartAdd')" [title]="cart.has(phunk.hashId) ? t('cartRemove') : t('cartAdd')">
+            @if (cart.has(phunk.hashId)) { <span>✓ {{ t('cartInCart') }}</span> } @else { <span>+ {{ t('cartAddShort') }}</span> }
+          </button>
+        }
+        </div>
+      }
     </div>
   </ng-template>
+
+  <!-- The pack itself, shared by the grid tiles and the zoom viewer. -->
+  <ng-template #packBody let-phunk>
+    <img class="pack-card" [src]="packImage(phunk)" alt="" aria-hidden="true" />
+    @if (packLogo) { <img class="pack-logo" [src]="packLogo" alt="" aria-hidden="true" /> }
+    @if (packTitle) {
+      <span class="pack-title" [style.font-size.cqw]="packTitleSize">@for (w of packTitleWords; track $index) {<span>{{ w }}</span>}</span>
+    }
+    <img class="pack-market" [class.ep]="onEtherPhunksMarket(phunk)" [src]="marketLogo(phunk)" alt="" aria-hidden="true" />
+    @if (packTag(phunk); as tag) { <span class="pack-tag">{{ tag }}</span> }
+    <div class="pack-art"><app-phunk-image [sha]="phunk.sha" /></div>
+    <!-- light on the plastic: a soft glow under the pointer and a sheen that slides with it -->
+    <i class="pack-shine" aria-hidden="true"></i>
+  </ng-template>
+
+  @if (zoomed(); as z) {
+    <div #viewer class="pack-viewer" role="dialog" aria-modal="true" [attr.aria-label]="t('packZoom')" (click)="closeZoom()">
+      <div class="viewer-inner" (click)="$event.stopPropagation()">
+        <!-- click (or Enter) turns the card over; the back is printed with everything about it -->
+        <div class="pack big" packTilt [packTiltMax]="16" [class.flipped]="flipped()"
+             role="button" tabindex="0" [attr.aria-pressed]="flipped()" [attr.aria-label]="t('packFlip')"
+             (click)="toggleFlip()" (keydown.enter)="toggleFlip()" (keydown.space)="$event.preventDefault(); toggleFlip()">
+          <div class="flipper">
+            <div class="face front" [attr.aria-hidden]="flipped()">
+              <ng-container *ngTemplateOutlet="packBody; context: { $implicit: z }" />
+            </div>
+            <div class="face back" [attr.aria-hidden]="!flipped()">
+              <img class="pack-card" [src]="packBack(z)" alt="" aria-hidden="true" />
+              <div class="back-print">
+                <div class="back-head">
+                  @if (packLogo) { <img class="back-logo" [src]="packLogo" alt="" aria-hidden="true" /> }
+                  <div class="back-name">
+                    <span class="coll">{{ packTitle }}</span>
+                    <span class="no">#{{ z.tokenId | tokenNumber: z.slug }}</span>
+                  </div>
+                </div>
+
+                <!-- what it is on-chain: an Ethscription, or an ERC-721 NFT, with that standard's mark -->
+                @if (packStandard(z); as std) {
+                  <div class="back-standard">
+                    @if (std === 'eths') {
+                      <i class="mark eths" role="img" aria-label="Ethscriptions"></i>
+                    } @else {
+                      <i class="mark eth" role="img" aria-label="Ethereum"></i>
+                      <span>{{ std }}</span>
+                    }
+                  </div>
+                }
+
+                <dl class="back-facts">
+                  @if (packTag(z); as tag) { <div><dt>{{ t('packBackType') }}</dt><dd>{{ tag }}</dd></div> }
+                  @if (displayListing(z); as listing) {
+                    <div><dt>{{ t('packBackPrice') }}</dt><dd>
+                      @if (isDeadListing(z)) { {{ t('gridDeadListing') }} }
+                      @else { {{ (listing.minValue | weiToEth) | number : '1.0-5' }}Ξ@if (usd$ | async; as usd) { · {{ ((listing.minValue | weiToEth) * usd) | fiat: 'short' }}} }
+                    </dd></div>
+                  }
+                  <div><dt>{{ t('packBackMarket') }}</dt><dd>{{ onEtherPhunksMarket(z) ? 'EtherPhunks Market' : 'QuantumPhunks Market' }}</dd></div>
+                  @if (packSeller(z); as seller) { <div><dt>{{ t('packBackSeller') }}</dt><dd [title]="seller">{{ short(seller) }}</dd></div> }
+                  @if (z.hashId) { <div><dt>{{ t('packBackId') }}</dt><dd [title]="z.hashId">{{ short(z.hashId) }}</dd></div> }
+                </dl>
+
+                @if (packTraits(z); as traits) {
+                  <div class="back-traits-title">{{ t('packBackTraits') }} ({{ traits.length }})</div>
+                  <ul class="back-traits">
+                    @for (a of traits; track a.k + a.v) {
+                      <li><span class="k">{{ a.k }}</span><span class="v">{{ a.v }}</span><span class="p">{{ a.pct }}</span></li>
+                    }
+                  </ul>
+                }
+
+                <div class="back-foot">STAY PHUNKY.BE PHREE</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="viewer-info">
+          <span class="num">{{ packTitle }} #{{ z.tokenId | tokenNumber: z.slug }}</span>
+          @if (displayListing(z); as listing) {
+            @if (isDeadListing(z)) {
+              <span class="dead">{{ t('gridDeadListing') }}</span>
+            } @else {
+              <span class="price">{{ (listing.minValue | weiToEth) | number : '1.0-5' }}Ξ</span>@if (usd$ | async; as usd) {<span class="fiat">{{ ((listing.minValue | weiToEth) * usd) | fiat: 'short' }}</span>}
+            }
+          }
+        </div>
+        <div class="viewer-actions">
+          @if (cart.canAdd(z) && !isDeadListing(z)) {
+            <button type="button" class="add" [class.in]="cart.has(z.hashId)" (click)="cart.toggle(z, packTitle)">
+              {{ cart.has(z.hashId) ? t('cartRemove') : t('cartAdd') }}
+            </button>
+          }
+          <button type="button" class="flip" (click)="toggleFlip()">{{ flipped() ? t('packFront') : t('packFlip') }}</button>
+          <a class="open" [routerLink]="z | itemLink" (click)="closeZoom()">{{ t('packOpenItem') }}</a>
+          <button type="button" class="close" (click)="closeZoom()">{{ t('packClose') }}</button>
+        </div>
+      </div>
+    </div>
+  }
 }

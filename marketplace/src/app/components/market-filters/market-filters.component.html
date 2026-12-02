@@ -24,6 +24,7 @@
         </button>
 
         @if (isOpen(key)) {
+          <div class="group-panel">
           @if (searchable(key)) {
             <input
               class="group-search"
@@ -49,6 +50,7 @@
             } @empty {
               <span class="no-match">{{ t('filtersNoMatch') }}</span>
             }
+          </div>
           </div>
         }
       </div>

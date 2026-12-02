@@ -75,14 +75,10 @@
               </div>
 
               <div class="right">
-                @if (marketType === 'listings') {
-                  <button
-                    class="sweep-button"
-                    [class.active]="selectMultipleActive"
-                    (click)="setSelectActive()">
-
-                    <ng-template [ngTemplateOutlet]="broomIcon" />
-                    {{ t('sweep') }}
+                @if (marketType === 'listings' && cart.connected()) {
+                  <!-- the cart replaces the sweep: add items from any collection, check out once -->
+                  <button class="sweep-button cart-button" (click)="cart.open.set(true)">
+                    {{ t('cartTitle') }} ({{ cart.count() }})
                   </button>
                 }
 
@@ -162,7 +158,7 @@
             }
           </div>
 
-          <div class="market-body">
+          <div class="market-body" [class.top]="marketType === 'listings'">
 
           <!-- Small screens only (CSS-hidden above 900px), where the rail stacks
                above the grid and starts collapsed. -->
@@ -174,7 +170,7 @@
           </button>
 
           <aside class="filter-wrapper" [class.mobile-hidden]="!mobileFiltersOpen">
-            <app-market-filters [slug]="$safeNavigationMigration((activeCollection$ | async)?.slug)" />
+            <app-market-filters [slug]="$safeNavigationMigration((activeCollection$ | async)?.slug)" [top]="marketType === 'listings'" />
           </aside>
 
           <div class="results-area">
@@ -187,6 +183,9 @@
               [observe]="true"
               [marketType]="marketType"
               [viewType]="marketType === 'owned' ? 'owned' : 'market'"
+              [pack]="marketType === 'listings'"
+              [packTitle]="collection.shortName || collection.name"
+              [packLogo]="collection.image"
               [activeSort]="(activeSort$ | async).value"
               [limit]="250"
               [traitFilters]="marketType === 'all' ? null : (effectiveTraitFilters$ | async)"

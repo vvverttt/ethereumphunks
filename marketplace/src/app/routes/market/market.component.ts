@@ -27,6 +27,7 @@ import { Phunk } from '@/models/db';
 import { ERC721C_CONTRACT_SETS, CollectionContracts, isErc721c } from '@/constants/erc721c';
 
 import { DataService } from '@/services/data.service';
+import { CartService } from '@/services/cart.service';
 import { Web3Service } from '@/services/web3.service';
 import { UtilService } from '@/services/util.service';
 import { PhunkPreferencesService } from '@/services/phunk-preferences.service';
@@ -89,6 +90,7 @@ const defaultActionState = {
 })
 
 export class MarketComponent {
+  readonly cart = inject(CartService);
 
   @ViewChild('transferAddressInput') transferAddressInput!: ElementRef<HTMLInputElement>;
 
@@ -314,7 +316,8 @@ export class MarketComponent {
         if (p.tokenId == null) continue;
         const tokenId = Math.abs(p.tokenId);
         const offer = await this.web3Svc.qpGetOffer(set.marketplace, set.nft, tokenId);
-        if (offer && offer.isForSale) {
+        // V4: a listing whose token has moved stays in `offers` but can't be bought; leave it out
+        if (offer && offer.isForSale && (await this.web3Svc.qpIsOfferLive(set.marketplace, set.nft, tokenId)) !== false) {
           collections.push(set.nft);
           tokenIds.push(tokenId);
           maxPrices.push(offer.minValue.toString());

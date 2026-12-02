@@ -37,7 +37,8 @@ import { PublicClient, TransactionReceipt, WatchBlockNumberReturnType, createPub
 import { selectIsBanned } from '@/state/selectors/app-state.selectors';
 // Keyless public endpoints. The keyed Alchemy/Ankr endpoints sit behind our own /rpc proxy
 // (environment.rpcHttpProvider) so no key ships in the bundle.
-const PUBLIC_RPCS = ['https://eth.drpc.org', 'https://rpc.mevblocker.io', 'https://1rpc.io/eth'];
+// 1rpc.io is out of free quota and LlamaRPC is down (Cloudflare 525) as of 2026-12-02; both replaced.
+const PUBLIC_RPCS = ['https://eth.drpc.org', 'https://rpc.mevblocker.io', 'https://eth.blockrazor.xyz', 'https://gateway.tenderly.co/public/mainnet'];
 /** each url once, in order: several env slots can point at the same proxy */
 const uniqueUrls = (urls: string[]) => [...new Set(urls.filter(Boolean))];
 
@@ -1088,6 +1089,48 @@ export class Web3Service {
       if (!r || !r[0]) return null;
       return { isForSale: r[0], seller: r[1], minValue: r[2], onlySellTo: r[3] };
     } catch { return null; }
+  }
+
+  /**
+   * QP market V4: is the listing on (collection, tokenId) still buyable? A listing dies once its
+   * token moves (it is bound to the token's ownership epoch) or the seller cancels everything,
+   * even though the `offers` row stays until someone clears it. `null` = could not read.
+   */
+  async qpIsOfferLive(market: string, collection: string, tokenId: number | string): Promise<boolean | null> {
+    try {
+      return await this.l1Client.readContract({ address: market as `0x${string}`, abi: QuantumPhunksMarketABI as any, functionName: 'isOfferLive', args: [collection as `0x${string}`, BigInt(tokenId)] }) as boolean;
+    } catch { return null; }
+  }
+
+  /** Offer + liveness for many (collection, tokenId) pairs in ONE multicall (one RPC request),
+   *  for cart checkout. A pair whose read failed comes back as null. */
+  async qpOffersLive(market: string, pairs: { nft: string; tokenId: number }[]): Promise<({ isForSale: boolean; minValue: bigint; live: boolean } | null)[]> {
+    if (!pairs.length) return [];
+    const res = await this.l1Client.multicall({
+      contracts: pairs.flatMap((x) => [
+        { address: market as `0x${string}`, abi: QuantumPhunksMarketABI as any, functionName: 'offers', args: [x.nft as `0x${string}`, BigInt(x.tokenId)] },
+        { address: market as `0x${string}`, abi: QuantumPhunksMarketABI as any, functionName: 'isOfferLive', args: [x.nft as `0x${string}`, BigInt(x.tokenId)] },
+      ]),
+    });
+    return pairs.map((_, i) => {
+      const o = res[i * 2], l = res[i * 2 + 1];
+      if (o.status !== 'success' || l.status !== 'success') return null;
+      const r = o.result as any;
+      return { isForSale: !!r[0], minValue: BigInt(r[2]), live: l.result as boolean };
+    });
+  }
+
+  /** `qpIsOfferLive` for many tokens in one multicall. Tokens whose read failed are left out. */
+  async qpDeadOffers(market: string, collection: string, tokenIds: number[]): Promise<Set<number>> {
+    const dead = new Set<number>();
+    if (!tokenIds.length) return dead;
+    try {
+      const res = await this.l1Client.multicall({
+        contracts: tokenIds.map((t) => ({ address: market as `0x${string}`, abi: QuantumPhunksMarketABI as any, functionName: 'isOfferLive', args: [collection as `0x${string}`, BigInt(t)] })),
+      });
+      res.forEach((r, i) => { if (r.status === 'success' && r.result === false) dead.add(tokenIds[i]); });
+    } catch { /* unknown: show nothing as dead rather than guess */ }
+    return dead;
   }
 
   /**

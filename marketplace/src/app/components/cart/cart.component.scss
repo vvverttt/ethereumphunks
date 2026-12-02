@@ -1,0 +1,111 @@
+// The cart follows the collection theme: --pink is each collection's accent, --background its page.
+.cart-fab {
+  position: fixed;
+  left: max(1.6rem, env(safe-area-inset-left, 0px));
+  bottom: max(1.6rem, env(safe-area-inset-bottom, 0px));
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  padding: 1rem 1.4rem;
+  border: 0;
+  background: rgba(var(--pink), 1);
+  color: rgba(var(--header-highlight), 1);
+  font-family: var(--secondary-font-stack);
+  font-size: 1.3rem;
+  cursor: pointer;
+  box-shadow: 0 .4rem 1.6rem rgba(0, 0, 0, .45);
+
+  .n {
+    min-width: 2rem;
+    padding: .2rem .5rem;
+    background: rgba(var(--header-highlight), 1);
+    color: rgba(var(--pink), 1);
+    text-align: center;
+  }
+}
+
+.cart-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  background: rgba(0, 0, 0, .55);
+}
+
+.cart-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100001;
+  width: min(42rem, 100vw);
+  display: flex;
+  flex-direction: column;
+  background: rgba(var(--background), 1);
+  color: rgba(var(--text-color), 1);
+  border-left: .2rem solid rgba(var(--pink), 1);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.6rem 2rem;
+    border-bottom: .1rem solid rgba(var(--text-color), .15);
+
+    h2 { margin: 0; font-family: var(--secondary-font-stack); font-size: 1.6rem; font-weight: 400; }
+    .count { opacity: .6; }
+    .x { background: none; border: 0; color: inherit; font-size: 2.6rem; line-height: 1; cursor: pointer; padding: 0 .4rem; }
+  }
+
+  .lines {
+    list-style: none;
+    margin: 0;
+    padding: .8rem 1.2rem;
+    flex: 1;
+    overflow-y: auto;
+
+    li {
+      display: grid;
+      grid-template-columns: 5.6rem minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 1.2rem;
+      padding: .8rem;
+      border-bottom: .1rem solid rgba(var(--text-color), .08);
+
+      &.problem { opacity: .6; }
+    }
+
+    .thumb { display: block; width: 5.6rem; background: rgba(var(--phunk-bg), 1); }
+    .info { display: grid; gap: .2rem; min-width: 0; }
+    .name { color: inherit; text-decoration: none; font-weight: 700; font-size: 1.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .why { font-size: 1.1rem; color: rgba(210, 90, 90, 1); text-transform: uppercase; font-weight: 700; }
+    .price { display: grid; text-align: right; font-size: 1.4rem; white-space: nowrap; .fiat { font-size: 1.1rem; opacity: .65; } }
+    .rm { background: none; border: 0; color: inherit; opacity: .55; font-size: 2rem; cursor: pointer; padding: 0 .4rem; &:hover { opacity: 1; } }
+  }
+
+  footer {
+    display: grid;
+    gap: 1rem;
+    padding: 1.6rem 2rem 2rem;
+    border-top: .1rem solid rgba(var(--text-color), .15);
+
+    .sum { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.5rem; }
+    .v { font-weight: 700; font-size: 1.8rem; white-space: nowrap; .fiat { font-weight: 400; font-size: 1.3rem; opacity: .65; margin-left: .6rem; } }
+    .note, .connect { margin: 0; font-size: 1.2rem; opacity: .7; }
+    .checkout {
+      padding: 1.4rem;
+      border: 0;
+      background: rgba(var(--pink), 1);
+      color: rgba(var(--header-highlight), 1);
+      font-family: var(--secondary-font-stack);
+      font-size: 1.5rem;
+      cursor: pointer;
+      &:disabled { opacity: .5; cursor: default; }
+    }
+    .clear { background: none; border: 0; color: inherit; opacity: .6; font-size: 1.2rem; cursor: pointer; text-decoration: underline; }
+  }
+
+  .empty { padding: 2rem; opacity: .7; }
+}

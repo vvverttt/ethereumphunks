@@ -704,3 +704,9 @@ app-tx-history {
   }
 
 }
+
+// QP market V4: listing ended because the item moved after it was listed
+.dead-listing-note {
+  font-size: 1.3rem;
+  opacity: .75;
+}

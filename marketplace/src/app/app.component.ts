@@ -12,6 +12,7 @@ import { HeaderComponent } from '@/components/header/header.component';
 import { FooterComponent } from '@/components/footer/footer.component';
 import { MenuComponent } from '@/components/menu/menu.component';
 import { NotificationsComponent } from '@/components/notifications/notifications.component';
+import { CartComponent } from '@/components/cart/cart.component';
 import { ModalComponent } from '@/components/modal/modal.component';
 import { ConnectDialogComponent } from '@/components/connect-dialog/connect-dialog.component';
 
@@ -39,6 +40,7 @@ import { environment } from 'src/environments/environment';
     HeaderComponent,
     FooterComponent,
     NotificationsComponent,
+    CartComponent,
     ModalComponent,
     ConnectDialogComponent,
     AuctionBoxComponent

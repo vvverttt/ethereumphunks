@@ -108,7 +108,11 @@
                 <app-phunk-grid
                   [phunkData]="listings"
                   [viewType]="'compact'"
-                  [limit]="(isMobile$ | async) ? 100 : 110"
+                  [pack]="true"
+                  [packRows]="true"
+                  [packTitle]="activeCollection.shortName || activeCollection.name"
+                  [packLogo]="activeCollection.image"
+                  [limit]="14"
                   [marketType]="'listings'"
                   [activeSort]="'price-low'"
                 />
