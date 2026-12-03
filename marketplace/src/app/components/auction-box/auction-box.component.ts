@@ -15,8 +15,6 @@ import * as appStateSelectors from '@/state/selectors/app-state.selectors';
 import { auctionPoll } from '@/utils/visible-interval';
 import { IS_BOT } from '@/utils/is-bot';
 
-const CLOSED_KEY = 'auctionBoxClosed';
-
 /**
  * The live ERC-721 auction as a box that pops up in the bottom-right corner of every page: the
  * piece, its bids, the standing bid, the time left and a bid box, so a bid can go in from anywhere.
@@ -53,7 +51,8 @@ export class AuctionBoxComponent implements OnInit, OnDestroy {
   endTime = signal(0);
   now = signal(Date.now());
 
-  expanded = signal(true);
+  /** Starts closed on every visit: just the tab shows until someone taps it. */
+  expanded = signal(false);
   bidValue = '';
   minBid = signal('');
   pending = signal(false);
@@ -109,12 +108,10 @@ export class AuctionBoxComponent implements OnInit, OnDestroy {
 
   close() {
     this.expanded.set(false);
-    try { localStorage.setItem(CLOSED_KEY, String(this.auctionId())); } catch { /* private mode */ }
   }
 
   reopen() {
     this.expanded.set(true);
-    try { localStorage.removeItem(CLOSED_KEY); } catch { /* private mode */ }
   }
 
   /** First time someone touches the bid box: read the exact minimum from the contract, once. */
@@ -189,10 +186,6 @@ export class AuctionBoxComponent implements OnInit, OnDestroy {
       this.exactMinRead = false;
       this.done.set(false);
       this.error.set('');
-      // closed for this auction stays closed; a new piece pops up again
-      let closedFor = '';
-      try { closedFor = localStorage.getItem(CLOSED_KEY) ?? ''; } catch { /* private mode */ }
-      this.expanded.set(closedFor !== String(snap.row.auctionId));
     } else if (!this.bidValue) {
       this.bidValue = min;
     }
