@@ -250,7 +250,9 @@ $spooky-frame: pixel-frame('ff8c1a');
 
   @media (max-width: $tablet) {
     &::before {
-      inset: calc(1rem + env(safe-area-inset-top)) 1rem 1rem;
+      // the hero starts under the fixed header here (the notice strip is hidden), so start the
+      // frame below the header or its top line is hidden behind it
+      inset: calc(var(--header-height) + 1rem + env(safe-area-inset-top)) 1rem 1rem;
       border-width: 2.4rem;
       border-image-width: 2.4rem;
     }
@@ -281,7 +283,9 @@ $spooky-frame: pixel-frame('ff8c1a');
 
   @media (max-width: $tablet) {
     &::before {
-      inset: calc(1rem + env(safe-area-inset-top)) 1rem 1rem;
+      // the hero starts under the fixed header here (the notice strip is hidden), so start the
+      // frame below the header or its top line is hidden behind it
+      inset: calc(var(--header-height) + 1rem + env(safe-area-inset-top)) 1rem 1rem;
       border-width: 2.4rem;
       border-image-width: 2.4rem;
     }
