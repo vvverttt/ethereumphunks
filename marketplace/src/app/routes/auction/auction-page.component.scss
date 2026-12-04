@@ -193,6 +193,10 @@ $gutter: clamp(4rem, 9vw, 16rem);
 
     app-phunk-info {
       position: relative;   // keeps its prev/next arrows anchored to it, not to the hero
+      // clear the desktop offsets: on a relative box `right: $gutter` shifts it left by the
+      // gutter, which pushed the prev/next arrows out past the frame on narrow screens
+      top: auto;
+      right: auto;
       transform: none;
       order: 1;
       width: 100%;
