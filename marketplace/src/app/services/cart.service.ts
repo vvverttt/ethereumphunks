@@ -54,6 +54,11 @@ export class CartService {
   readonly problems = signal<Record<string, string>>({});
 
   readonly count = computed(() => this.items().length);
+  /** Both kinds in the cart: checkout takes two wallet confirmations (ERC-721 first, then the ethscriptions). */
+  readonly mixed = computed(() => {
+    const list = this.items();
+    return list.some((i) => ERC721C_CONTRACT_SETS[i.slug]) && list.some((i) => !ERC721C_CONTRACT_SETS[i.slug]);
+  });
   readonly totalWei = computed(() => this.items().reduce((n, i) => n + BigInt(i.listing?.minValue || 0), 0n));
 
   constructor() {

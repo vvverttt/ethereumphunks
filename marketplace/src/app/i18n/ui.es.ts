@@ -291,6 +291,7 @@ export const UI_ES: Record<string, string> = {
   cartTitle: 'Carrito',
   cartTotal: 'Total',
   cartNote: 'El pago compra todo en una transacción por mercado, a los precios mostrados. Lo que se vendió o cambió de precio se omite y queda aquí.',
+  cartMixed: 'Este carrito mezcla artículos ERC-721 y Ethscriptions, así que tu wallet pedirá 2 transacciones, una tras otra. Deja esta pestaña abierta hasta que terminen ambas.',
   cartCheckout: 'Pagar',
   cartCheckingOut: 'Pagando…',
   cartConnect: 'Conecta tu billetera para pagar.',

@@ -94,6 +94,7 @@
     .sum { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.5rem; }
     .v { font-weight: 700; font-size: 1.8rem; white-space: nowrap; .fiat { font-weight: 400; font-size: 1.3rem; opacity: .65; margin-left: .6rem; } }
     .note, .connect { margin: 0; font-size: 1.2rem; opacity: .7; }
+    .note.mixed { opacity: 1; font-weight: 600; }
     .checkout {
       padding: 1.4rem;
       border: 0;

@@ -292,6 +292,7 @@ export const UI_JA: Record<string, string> = {
   cartTitle: 'カート',
   cartTotal: '合計',
   cartNote: '購入はマーケットごとに1回の取引で、表示中の価格で行われます。売れた・価格が変わったものはスキップされ、ここに残ります。',
+  cartMixed: 'このカートにはERC-721とEthscriptionの両方が入っているため、ウォレットで2回の取引を順番に承認します。両方が終わるまでこのタブを開いたままにしてください。',
   cartCheckout: '購入する',
   cartCheckingOut: '購入中…',
   cartConnect: '購入するにはウォレットを接続してください。',

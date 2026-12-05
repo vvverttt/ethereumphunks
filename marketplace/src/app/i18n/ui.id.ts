@@ -290,6 +290,7 @@ export const UI_ID: Record<string, string> = {
   cartTitle: 'Keranjang',
   cartTotal: 'Total',
   cartNote: 'Checkout membeli semuanya dalam satu transaksi per pasar, dengan harga yang ditampilkan. Yang sudah terjual atau berubah harga dilewati dan tetap di sini.',
+  cartMixed: 'Keranjang ini berisi item ERC-721 dan Ethscription, jadi dompetmu akan meminta 2 transaksi, satu per satu. Biarkan tab ini terbuka sampai keduanya selesai.',
   cartCheckout: 'Checkout',
   cartCheckingOut: 'Memproses…',
   cartConnect: 'Hubungkan dompet untuk checkout.',

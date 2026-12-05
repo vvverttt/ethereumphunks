@@ -291,6 +291,7 @@ export const UI_ZH: Record<string, string> = {
   cartTitle: '购物车',
   cartTotal: '合计',
   cartNote: '结账时每个市场用一笔交易按显示价格购买全部物品。已售出或改价的物品会被跳过并保留在这里。',
+  cartMixed: '此购物车同时包含 ERC-721 和 Ethscription 物品，钱包会依次要求确认 2 笔交易。请保持此页面打开，直到两笔都完成。',
   cartCheckout: '结账',
   cartCheckingOut: '结账中…',
   cartConnect: '请连接钱包后结账。',

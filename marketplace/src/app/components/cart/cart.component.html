@@ -38,6 +38,7 @@
           <span class="v">{{ (cart.totalWei().toString() | weiToEth) | number : '1.0-5' }}Ξ@if (usd$ | async; as usd) { <span class="fiat">{{ ((cart.totalWei().toString() | weiToEth) * usd) | fiat }}</span>}</span>
         </div>
         <p class="note">{{ t('cartNote') }}</p>
+        @if (cart.mixed()) { <p class="note mixed">{{ t('cartMixed') }}</p> }
         @if (connected$ | async) {
           <button type="button" class="checkout" [disabled]="cart.busy()" (click)="cart.checkout()">
             {{ cart.busy() ? t('cartCheckingOut') : t('cartCheckout') }}

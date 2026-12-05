@@ -292,6 +292,7 @@ export const UI_EN: Record<string, string> = {
   cartTitle: 'Cart',
   cartTotal: 'Total',
   cartNote: 'Checkout buys everything in one transaction per market, at the prices shown. Anything that sold or changed price is skipped and stays here.',
+  cartMixed: 'This cart mixes ERC-721 and Ethscription items, so your wallet asks for 2 transactions, one after the other. Keep this tab open until both are done.',
   cartCheckout: 'Checkout',
   cartCheckingOut: 'Checking out…',
   cartConnect: 'Connect your wallet to check out.',
