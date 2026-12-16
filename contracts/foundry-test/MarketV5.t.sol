@@ -198,4 +198,111 @@ contract MarketV5Test is Test {
         vm.expectRevert();
         m.upgradeToAndCall(impl, "");
     }
+    // ============ V5 checks-effects-interactions changes ============
+
+    function test_sweep_buys_duplicate_once_skips_unapproved_and_refunds() public {
+        vm.startPrank(alice);
+        m.offerPhunkForSale(address(a), 1, 1 ether);
+        m.offerPhunkForSale(address(a), 2, 2 ether);
+        vm.stopPrank();
+        vm.prank(carol); m.offerPhunkForSale(address(a), 99, 1 ether);   // carol never approved the market
+        vm.prank(bob); m.enterBidForPhunk{value: 0.5 ether}(address(a), 2); // bob's own bid gets refunded on buy
+
+        address[] memory cs = _arr(address(a), 4);
+        uint256[] memory ids = new uint256[](4); ids[0] = 1; ids[1] = 1; ids[2] = 99; ids[3] = 2;
+        uint256[] memory mx = new uint256[](4); mx[0] = 1 ether; mx[1] = 1 ether; mx[2] = 1 ether; mx[3] = 2 ether;
+        vm.prank(bob); m.buyPhunkBatch{value: 5 ether}(cs, ids, mx);
+
+        assertEq(a.ownerOf(1), bob); assertEq(a.ownerOf(2), bob); assertEq(a.ownerOf(99), carol);
+        // budget 5, spent 3 -> 2 refunded, plus the 0.5 own-bid refund
+        assertEq(m.pendingWithdrawals(bob), 2.5 ether);
+        assertEq(m.pendingWithdrawals(alice), 3 ether * 95 / 100);
+        (bool live,,,) = m.offers(address(a), 99); assertTrue(live, "carol's listing untouched");
+        assertEq(address(m).balance, m.pendingWithdrawals(bob) + m.pendingWithdrawals(alice) + m.pendingWithdrawals(treasury));
+    }
+
+    function test_sweep_logs_transfer_then_bought_for_each_item() public {
+        vm.startPrank(alice);
+        m.offerPhunkForSale(address(a), 1, 1 ether);
+        m.offerPhunkForSale(address(b2), 3, 2 ether);
+        vm.stopPrank();
+        address[] memory cs = new address[](2); cs[0] = address(a); cs[1] = address(b2);
+        uint256[] memory ids = new uint256[](2); ids[0] = 1; ids[1] = 3;
+        uint256[] memory mx = new uint256[](2); mx[0] = 1 ether; mx[1] = 2 ether;
+        vm.recordLogs();
+        vm.prank(bob); m.buyPhunkBatch{value: 3 ether}(cs, ids, mx);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        bytes32 T = keccak256("Transfer(address,address,uint256)");
+        bytes32 B = keccak256("PhunkBought(address,uint256,uint256,address,address)");
+        // keep only Transfer / PhunkBought, in order
+        uint256 k; bytes32[4] memory seq; address[4] memory src;
+        for (uint256 i; i < logs.length; ++i) {
+            if (logs[i].topics[0] == T || logs[i].topics[0] == B) { seq[k] = logs[i].topics[0]; src[k] = logs[i].emitter; ++k; }
+        }
+        assertEq(k, 4);
+        assertEq(seq[0], T); assertEq(src[0], address(a));
+        assertEq(seq[1], B);
+        assertEq(seq[2], T); assertEq(src[2], address(b2));
+        assertEq(seq[3], B);
+    }
+
+    function test_buy_refunds_own_bid() public {
+        vm.prank(alice); m.offerPhunkForSale(address(a), 4, 1 ether);
+        vm.prank(bob); m.enterBidForPhunk{value: 0.3 ether}(address(a), 4);
+        vm.prank(bob); m.buyPhunk{value: 1 ether}(address(a), 4);
+        assertEq(a.ownerOf(4), bob);
+        assertEq(m.pendingWithdrawals(bob), 0.3 ether);
+        (, address bidder,) = m.bids(address(a), 4); assertEq(bidder, address(0));
+    }
+
+    function test_setPointsConfig_zero_address_only_when_off() public {
+        vm.expectRevert(QuantumPhunksMarketMultiV2.ZeroAddress.selector);
+        m.setPointsConfig(address(0), 5);
+        m.setPointsConfig(address(0xBEEF), 5);
+        assertEq(m.pointsAddress(), address(0xBEEF)); assertEq(m.pointsPerBuy(), 5);
+        m.setPointsConfig(address(0xBEEF), 0);           // off clears both
+        assertEq(m.pointsAddress(), address(0)); assertEq(m.pointsPerBuy(), 0);
+        m.setPointsConfig(address(0), 0);                // plain off still allowed
+        vm.prank(bob); vm.expectRevert(); m.setPointsConfig(address(0xBEEF), 5);
+    }
+
+    // ---- differential: V5's reordered sweep must match V4 exactly ----
+
+    struct Out { bool ok; address o1; address o2; address o3; address o4; address o5; address o6;
+                 uint256 pa; uint256 pb; uint256 pt; uint256 bal; }
+
+    function _scenario(uint256 seed) internal returns (Out memory r) {
+        // list 1..6 at seeded prices, some with approval pulled or delisted
+        vm.startPrank(alice);
+        for (uint256 i = 1; i <= 6; ++i) m.offerPhunkForSale(address(a), i, (uint256(keccak256(abi.encode(seed, i))) % 5 + 1) * 0.1 ether);
+        if (seed & 1 == 1) m.offerPhunkForSaleToAddress(address(a), 6, 0.1 ether, carol); // private: bob must skip it
+        if (seed & 2 == 2) m.phunkNoLongerForSale(address(a), 2);
+        if (seed & 4 == 4) { a.setApprovalForAll(address(m), false); a.approve(address(m), 3); } // only #3 approved
+        if (seed & 8 == 8) a.transferFrom(alice, carol, 5);     // listing on #5 goes stale
+        vm.stopPrank();
+        if (seed & 16 == 16) { vm.prank(bob); m.enterBidForPhunk{value: 0.05 ether}(address(a), 1); }
+        uint256 n = seed % 7 + 1;
+        address[] memory cs = _arr(address(a), n);
+        uint256[] memory ids = new uint256[](n); uint256[] memory mx = new uint256[](n);
+        for (uint256 i; i < n; ++i) {
+            ids[i] = uint256(keccak256(abi.encode(seed, "id", i))) % 6 + 1;     // duplicates allowed
+            mx[i] = (uint256(keccak256(abi.encode(seed, "mx", i))) % 5 + 1) * 0.1 ether;
+        }
+        uint256 budget = (seed >> 8) % 4 ether;
+        vm.prank(bob);
+        (r.ok,) = address(m).call{value: budget}(abi.encodeCall(m.buyPhunkBatch, (cs, ids, mx)));
+        r.o1 = a.ownerOf(1); r.o2 = a.ownerOf(2); r.o3 = a.ownerOf(3); r.o4 = a.ownerOf(4); r.o5 = a.ownerOf(5); r.o6 = a.ownerOf(6);
+        r.pa = m.pendingWithdrawals(alice); r.pb = m.pendingWithdrawals(bob); r.pt = m.pendingWithdrawals(treasury);
+        r.bal = address(m).balance;
+    }
+
+    function testFuzz_sweep_V5_matches_V4(uint256 seed) public {
+        uint256 snap = vm.snapshotState();
+        Out memory v5 = _scenario(seed);
+        vm.revertToState(snap);
+        m.upgradeToAndCall(address(new QuantumPhunksMarketMultiV4()), "");   // same proxy, V4 code
+        Out memory v4 = _scenario(seed);
+        assertEq(v5.ok, v4.ok, "revert");
+        assertEq(abi.encode(v5), abi.encode(v4), "outcome");
+    }
 }

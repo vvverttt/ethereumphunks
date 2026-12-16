@@ -2,7 +2,7 @@
 pragma solidity ^0.8.20;
 
 /*
-  QuantumPhunksMarketMulti — MULTI-COLLECTION marketplace (PRE-AUDIT DRAFT).
+  QuantumPhunksMarketMulti - MULTI-COLLECTION marketplace (PRE-AUDIT DRAFT).
   Created by DystoLabz, Vvverttt x ArkanaRuzain.
 
   - Trades ANY owner-registered ERC-721 collection (v67 now; a future 10k + smalls later) via approval.
@@ -11,10 +11,10 @@ pragma solidity ^0.8.20;
   - 5% royalty read from each collection's own ERC-2981. No owner ETH drain.
 
   INVARIANT (fuzz then human-audit):
-    address(this).balance >= Σ pendingWithdrawals
-                           + Σ bids[c][id].value
-                           + Σ collectionBids[c][b][p]·p
-                           + Σ traitBids[c][b][k][p]·p
+    address(this).balance >= sum pendingWithdrawals
+                           + sum bids[c][id].value
+                           + sum collectionBids[c][b][p]*p
+                           + sum traitBids[c][b][k][p]*p
 */
 
 import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
@@ -57,7 +57,7 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
     struct Offer { bool isForSale; address seller; uint256 minValue; address onlySellTo; }
     struct Bid   { bool hasBid;   address bidder; uint256 value; }
 
-    // (collection => tokenId => …)
+    // (collection => tokenId => ...)
     mapping(address => mapping(uint256 => Offer)) public offers;
     mapping(address => mapping(uint256 => Bid))   public bids;
     mapping(address => uint256) public pendingWithdrawals;                                   // per-user, all collections
@@ -107,7 +107,7 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
     function setMarketPaused(bool p) external onlyOwner { marketPaused = p; emit MarketPausedSet(p); }
     function setTraitBidsEnabled(bool e) external onlyOwner { traitBidsEnabled = e; emit TraitBidsEnabledSet(e); }
     // slither-disable-next-line missing-zero-check
-    function setPointsConfig(address a, uint256 p) external onlyOwner { pointsAddress = a; pointsPerBuy = p; emit PointsConfigSet(a, p); }
+    function setPointsConfig(address a, uint256 p) external virtual onlyOwner { pointsAddress = a; pointsPerBuy = p; emit PointsConfigSet(a, p); }
 
     modifier active(address collection) {
         if (marketPaused) revert MarketIsPaused();
@@ -151,7 +151,7 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
     }
 
     // ===================== Buy =====================
-    // buyer's own-bid refund is written after the (trusted, callback-free) NFT transfer, under nonReentrant — benign.
+    // buyer's own-bid refund is written after the (trusted, callback-free) NFT transfer, under nonReentrant - benign.
     // slither-disable-next-line reentrancy-no-eth,reentrancy-benign
     function buyPhunk(address c, uint256 id) external payable virtual active(c) nonReentrant {
         Offer memory o = offers[c][id];
@@ -231,13 +231,13 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
         if (bought == 0) revert NothingBought();
         if (spent > msg.value) revert WrongValue();
 
-        // Points for the items actually bought — one external call.
+        // Points for the items actually bought - one external call.
         if (pointsAddress != address(0) && pointsPerBuy != 0) {
             try IPoints(pointsAddress).addPoints(msg.sender, pointsPerBuy * bought) {} catch {}
         }
 
         // Refund the unspent budget to the buyer's pull balance (consistent with the rest of the
-        // contract — no ETH is ever pushed, so no reentrancy surface on the refund).
+        // contract - no ETH is ever pushed, so no reentrancy surface on the refund).
         uint256 refund = msg.value - spent;
         if (refund > 0) pendingWithdrawals[msg.sender] += refund;
     }

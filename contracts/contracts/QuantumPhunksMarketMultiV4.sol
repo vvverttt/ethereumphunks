@@ -113,7 +113,7 @@ contract QuantumPhunksMarketMultiV4 is QuantumPhunksMarketMultiV3 {
     // =========================================================
 
     // slither-disable-next-line reentrancy-no-eth,reentrancy-benign
-    function buyPhunk(address c, uint256 id) external payable override active(c) nonReentrant {
+    function buyPhunk(address c, uint256 id) external payable virtual override active(c) nonReentrant {
         Offer memory o = offers[c][id];
         if (!o.isForSale) revert NotForSale();
         if (o.onlySellTo != address(0) && o.onlySellTo != msg.sender) revert OnlySellToMismatch();
@@ -141,7 +141,7 @@ contract QuantumPhunksMarketMultiV4 is QuantumPhunksMarketMultiV3 {
         address[] calldata cs,
         uint256[] calldata ids,
         uint256[] calldata maxPrices
-    ) external payable override nonReentrant {
+    ) external payable virtual override nonReentrant {
         uint256 n = cs.length;
         if (n == 0 || n != ids.length || n != maxPrices.length) revert BadBatch();
         if (marketPaused) revert MarketIsPaused();
