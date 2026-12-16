@@ -178,8 +178,11 @@ async function main() {
   // Creation animations (Phunkmas): Storage static/animations/{tokenId}.gif, one per piece that has
   // one (token ids are unique across collections). Bundled like the images, so the details-page
   // viewer plays them with no RPC and no Supabase egress. A piece without a GIF is simply skipped.
+  // The IPFS build leaves them out (pinning services cap a folder at 500 files); there the viewer
+  // loads them from Supabase Storage on demand (utils/phunk-animation.ts).
   const ANIM_SLUGS = ['phunksmas'];
-  {
+  if (CONFIG === 'mainnet-ipfs') console.log('  animations: left out of the IPFS build (loaded from Supabase on demand)');
+  else {
     const dir = path.join(BUILD, 'static', 'animations');
     const cdir = path.join(CACHE, 'animations');
     fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(cdir, { recursive: true });
