@@ -66,22 +66,48 @@ const TRAITS = {
   "Clarice":           { Type: "Reindeer", Head: "Red Bow",         Emotion: "Smile" },
   "Turbo-Man":         { Type: "Male",     Head: "Turbo Helmet", Aura: "Yellow Glow" },
   "Krampus":           { Type: "Demon",    Head: "Horns",           Eyes: "Red",         Teeth: "Fangs", Beard: "White Beard" },
+  // batch 2 (2026-12-14) - drafts, for the user's review
+  "Cindy Lou Who":     { Type: "Female",   Head: "Red Bow",         Hair: "Blonde Hair", Eyes: "Blue", Cheeks: "Rosy Cheeks", Emotion: "Smile" },
+  "Hero Boy":          { Type: "Male",     Hair: "Brown Hair",      Eyes: "Blue",        Neck: "Blue Robe", Item: "Golden Ticket" },
+  "Bernard":           { Type: "Elf",      Head: "Green Cap",       Hair: "Brown Hair",  Lips: "Pink Lips", Neck: "Red Plaid Scarf" },
+  "Ebenezer Scrooge":  { Type: "Male",     Head: "Black Top Hat",   Hair: "White Hair",  Eyes: "Blue", Neck: "Red Scarf", Item: "Candle" },
+  "Hermey the Elf":    { Type: "Elf",      Hair: "Blonde Hair",     Lips: "Red Lips",    Neck: "Blue Uniform", Item: "Tooth" },
+  "Zero":              { Type: ["Dog", "Ghost"], Ears: "Floppy Ears", Nose: "Red Nose", Aura: "White Glow" },
+  "Frosty the Snowman": { Type: "Snowman", Head: "Black Top Hat",   Nose: "Red Nose",    Mouth: "Corncob Pipe", Neck: "Blue Scarf" },
+  "Belsnickel":        { Type: "Male",     Head: "Twig Crown",      Hair: "Blonde Hair", Beard: "White Beard", Item: "Switch" },
+  "Robot Santa":       { Type: "Robot",    Head: "Santa Hat",       Eyes: "Orange Visor", Beard: "White Beard" },
+  "Gonzo":             { Type: "Muppet",   Head: "Brown Top Hat",   Eyes: "Glasses",     Nose: "Purple Hooked Nose" },
+  "Gingerbread Man":   { Type: "Cookie",   Eyes: "White",           Cheeks: "Rosy Cheeks", Emotion: "Smile", Neck: "Red Scarf" },
+  "Burgermeister Meisterburger": { Type: "Male", Head: "Brown Top Hat", Hair: "White Hair", Nose: "Red Nose", Beard: "Brown Mustache" },
+  "Old Man Marley":    { Type: "Male",     Hair: "White Hair",      Beard: "White Beard", Item: "Snow Shovel" },
+  "Rizzo the Rat":     { Type: "Rat",      Ears: "Big Ears",        Tongue: "Red Tongue" },
+  "Mother Nature":     { Type: "Female",   Head: "Bird Nest Hat",   Hair: "Brown Hair",  Cheeks: "Rosy Cheeks", Lips: "Red Lips" },
+  "Winter Warlock":    { Type: "Wizard",   Head: "Fur Hood",        Hair: "White Hair",  Beard: "White Beard" },
+  "King Moonracer":    { Type: "Lion",     Head: "Gold Crown",      Hair: "Dark Mane",   Beard: "Whiskers", Lips: "Red Lips" },
 };
 
 // File names that don't match the list name exactly.
-const ALIASES = { buddy: "Buddy the Elf", kevin: "Kevin McCallister", nutcracker: "The Nutcracker", claire: "Clarice", frosty: "Frosty the Snowman" };
+const ALIASES = { buddy: "Buddy the Elf", kevin: "Kevin McCallister", nutcracker: "The Nutcracker", claire: "Clarice", frosty: "Frosty the Snowman",
+  bernardelf: "Bernard", burgermeister: "Burgermeister Meisterburger", cindylou: "Cindy Lou Who",
+  girngerbreadman: "Gingerbread Man", hermey: "Hermey the Elf" };
 const norm = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const byNorm = new Map(ORDER.map(([n], i) => [norm(n), i]));
 
-const dir = process.argv[2];
-if (!dir) throw new Error("usage: node scripts/build-phunksmas.js <images dir> [preview.html]");
-const items = [];
+// A batch dir adds pieces to the existing manifest; pieces already in it (minted on-chain) are kept byte-for-byte.
+//   node scripts/build-phunksmas.js "<batch dir>[;<batch dir>...]" [preview.html]
+const dirs = (process.argv[2] || "").split(";").filter(Boolean);
+if (!dirs.length) throw new Error("usage: node scripts/build-phunksmas.js <images dir>[;<dir>...] [preview.html]");
+const prevPath = path.join(__dirname, "generated", "phunksmas_items.json");
+const kept = fs.existsSync(prevPath) ? JSON.parse(fs.readFileSync(prevPath, "utf8")).items : [];
+const items = [...kept];
+const keptIds = new Set(kept.map((i) => i.tokenId));
 const unmatched = [];
-for (const file of fs.readdirSync(dir).filter((f) => /\.png$/i.test(f)).sort()) {
+for (const [dir, file] of dirs.flatMap((d) => fs.readdirSync(d).filter((f) => /\.png$/i.test(f)).sort().map((f) => [d, f]))) {
   const stem = path.basename(file, path.extname(file)).replace(/_/g, " ");
   const name = ALIASES[norm(stem)] || stem;
   const idx = byNorm.get(norm(name));
   if (idx === undefined) { unmatched.push(file); continue; }
+  if (keptIds.has(FIRST_ID + idx)) throw new Error(`${file}: #${FIRST_ID + idx} ${ORDER[idx][0]} is already in the manifest (minted) - not replacing it`);
   const buf = fs.readFileSync(path.join(dir, file));
   if (buf.readUInt32BE(16) !== 24 || buf.readUInt32BE(20) !== 24) throw new Error(`${file} is not 24x24`);
   const image = "data:image/png;base64," + buf.toString("base64");
@@ -106,7 +132,7 @@ const manifest = { collection: "Phunksmas", singleName: "Phunksmas", maxSupply: 
   count: items.length, order: ORDER.map(([character, origin], i) => ({ tokenId: FIRST_ID + i, position: i + 1, character, origin: origin || null })), items };
 fs.writeFileSync(out, JSON.stringify(manifest, null, 2));
 console.log(`${items.length}/67 -> ${out}`);
-for (const it of items) console.log(`  #${String(it.tokenId).padStart(5)} ${it.character.padEnd(28)} ${it.file}`);
+for (const it of items) console.log(`  #${String(it.tokenId).padStart(5)} ${it.character.padEnd(28)} ${it.file}${keptIds.has(it.tokenId) ? "" : "   NEW"}`);
 
 const htmlOut = process.argv[3];
 if (htmlOut) {
@@ -114,11 +140,14 @@ if (htmlOut) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const slots = ORDER.map(([n, o], i) => {
     const it = have.get(FIRST_ID + i);
-    return `<div class="slot ${it ? "on" : ""}" title="#${FIRST_ID + i} ${esc(n)}">${it ? `<img src="${it.image}">` : `<span>${FIRST_ID + i}</span>`}</div>`;
+    return `<div class="slot ${it ? "on" : ""} ${it && !keptIds.has(it.tokenId) ? "new" : ""}" title="#${FIRST_ID + i} ${esc(n)}">${it ? `<img src="${it.image}">` : `<span>${FIRST_ID + i}</span>`}</div>`;
   }).join("");
-  const cards = items.map((it) => `<article><div class="art"><img src="${it.image}"></div>
+  const card = (it) => `<article class="${keptIds.has(it.tokenId) ? "" : "new"}"><div class="art"><img src="${it.image}">${keptIds.has(it.tokenId) ? "" : '<b class="badge">NEW</b>'}</div>
     <h3>#${it.tokenId} ${esc(it.character)}</h3><p class="file">${esc(it.file)} · ${it.bytes} B</p>
-    <ul>${it.attributes.map((a) => `<li><b>${esc(a.trait_type)}</b> ${esc(a.value)}</li>`).join("")}</ul></article>`).join("");
+    <ul>${it.attributes.map((a) => `<li><b>${esc(a.trait_type)}</b> ${esc(a.value)}</li>`).join("")}</ul></article>`;
+  const fresh = items.filter((it) => !keptIds.has(it.tokenId));
+  const cards = items.filter((it) => keptIds.has(it.tokenId)).map(card).join("");
+  const newCards = fresh.map(card).join("");
   const json = esc(JSON.stringify({ ...manifest, items: manifest.items.map(({ image, ...r }) => ({ ...r, image: image.slice(0, 40) + "…" })) }, null, 2));
   fs.writeFileSync(htmlOut, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Phunksmas Review</title><style>
@@ -133,9 +162,15 @@ h2{font-size:15px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em
 article{background:var(--card);border:1px solid var(--line);padding:10px}.art{background:var(--blue)}
 h3{margin:8px 0 2px;font-size:15px}.file{margin:0 0 6px;color:var(--mut);font-size:12px}
 ul{margin:0;padding:0;list-style:none;font-size:12px}li b{color:var(--mut);font-weight:600;margin-right:4px}
+.slot.new{outline:3px solid #ffd23f;outline-offset:1px;position:relative;z-index:1}
+article.new{border:2px solid #ffd23f;box-shadow:0 0 0 3px rgba(255,210,63,.18)}
+.art{position:relative}.badge{position:absolute;top:6px;right:6px;background:#ffd23f;color:#111;font-size:11px;padding:2px 6px;letter-spacing:.06em}
+h2.newh{color:#ffd23f}.legend{color:var(--mut);font-size:12px;margin:6px 0 0}.legend i{display:inline-block;width:12px;height:12px;outline:2px solid #ffd23f;vertical-align:-2px;margin:0 4px 0 8px}
 pre{background:var(--card);border:1px solid var(--line);padding:12px;overflow:auto;max-height:480px;font-size:12px}
 </style></head><body><h1>Phunksmas</h1><p class="sub">${items.length} of 67 in · token ids 10454–10520 (after Phunklloween) · background #638596</p>
-<h2>67-slot map</h2><div class="map">${slots}</div><h2>Pieces</h2><div class="grid">${cards}</div>
+<h2>67-slot map</h2><div class="map">${slots}</div><p class="legend"><i></i>new this batch (${fresh.length})</p>
+${fresh.length ? `<h2 class="newh">New this batch (${fresh.length})</h2><div class="grid">${newCards}</div>` : ""}
+<h2>Already minted (${items.length - fresh.length})</h2><div class="grid">${cards}</div>
 <h2>Manifest JSON (image data URIs truncated here, full in phunksmas_items.json)</h2><pre>${json}</pre></body></html>`);
   console.log("preview ->", htmlOut);
 }

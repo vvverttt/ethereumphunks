@@ -53,6 +53,9 @@ function storedPng(image) {
     if (owner) minted.push({ id, owner: owner.toLowerCase() });
   }
   if (minted.length !== supply) throw new Error(`found ${minted.length} owned ids but totalSupply is ${supply}`);
+  // SKIP_IDS=10454,10455,…: pieces already on the site (their rows exist); only the new ones are built
+  const skip = new Set((process.env.SKIP_IDS || '').split(',').filter(Boolean).map(Number));
+  if (skip.size) { for (let k = minted.length - 1; k >= 0; k--) if (skip.has(minted[k].id)) minted.splice(k, 1); console.log(`skipping ${skip.size} already on the site; building ${minted.length}`); }
 
   // mint txs: Transfer(from 0) for each id. drpc free plan allows <=100-block ranges; walk back from head.
   const head = await p.getBlockNumber();
