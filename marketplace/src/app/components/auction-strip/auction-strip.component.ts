@@ -2,6 +2,7 @@ import { IS_BOT } from '@/utils/is-bot';
 import { Component, OnDestroy, OnInit, inject, input, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 
 import { RouterModule } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { formatEther } from 'viem';
 import { firstValueFrom } from 'rxjs';
@@ -60,6 +61,8 @@ export class AuctionStripComponent implements OnInit, OnDestroy {
   private readonly auctionSvc = inject(AuctionService);
   private readonly spriteSvc = inject(SpriteService);
   private readonly store = inject(Store<GlobalState>);
+  /** signed in (wallet connected): only then do the near-the-end fast reads run */
+  private readonly signedIn = toSignal(this.store.select(appStateSelectors.selectConnected), { initialValue: false });
   readonly web3Svc = inject(Web3Service);
 
   readonly connected$ = this.store.select(appStateSelectors.selectConnected);
@@ -127,7 +130,7 @@ export class AuctionStripComponent implements OnInit, OnDestroy {
     // The auction page owns the heavy refresh; here a slow poll is enough to keep the price
     // honest without adding RPC load to every collection-page visit: every 60 s, tightening to
     // 10 s in the last 5 minutes. Paused while the tab is hidden, refreshed on return.
-    this.stopPoll = auctionPoll(() => this.load(), () => this.endTimeMs());
+    this.stopPoll = auctionPoll(() => this.load(), () => this.endTimeMs(), () => !!this.signedIn());
   }
 
   ngOnDestroy() {

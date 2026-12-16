@@ -5,6 +5,7 @@ import { selectMarketSlug } from '@/state/selectors/market-state.selectors';
 import { CommonModule } from '@angular/common';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import * as dataStateSelectors from '@/state/selectors/data-state.selectors';
+import { AUCTION721_ADDRESS } from '@/services/auction721.service';
 import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
@@ -75,6 +76,7 @@ export class FooterComponent {
         points: environment.pointsAddress,
         lottery: o?.lottery || (environment as any).lotteryAddress,
         auction: (environment as any).auctionAddress,
+        auction721: AUCTION721_ADDRESS,
       };
     }),
   );

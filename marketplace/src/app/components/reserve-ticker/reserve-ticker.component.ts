@@ -147,7 +147,7 @@ export class ReserveTickerComponent {
   /** Ξ amounts, sign included: whole numbers once big, a few decimals when small; "—" with no floor */
   eth(v: number | null | undefined): string {
     if (v === null || v === undefined) return this.floors() ? '—' : '…';
-    return 'Ξ' + v.toLocaleString('en-US', { maximumFractionDigits: v >= 1000 ? 0 : v >= 10 ? 1 : 3 });
+    return '<i class="eth-icon"></i>' + v.toLocaleString('en-US', { maximumFractionDigits: v >= 1000 ? 0 : v >= 10 ? 1 : 3 });
   }
   fiat(v: number | null | undefined): string {
     const rate = Number(this.usd());

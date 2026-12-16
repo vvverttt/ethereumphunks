@@ -24,7 +24,7 @@
       </span>
       <span class="bals">
         <!-- just the collectibles: the wallet's own ETH isn't shown, so the bank makes no read for it -->
-        <span class="bal">{{ t('atmCollectiblesBalance') }} Ξ{{ valueShown(totalValue()) }} <small class="fiat">{{ fiat(totalValue()) }}</small></span>
+        <span class="bal">{{ t('atmCollectiblesBalance') }} <i class="eth-icon" aria-label="ETH"></i>{{ valueShown(totalValue()) }} <small class="fiat">{{ fiat(totalValue()) }}</small></span>
       </span>
       }
     </div>
@@ -57,7 +57,7 @@
           <div class="menu">
             <button type="button" class="opt main" (click)="go('collections')">{{ collectiblesLabel() }} <span class="n">{{ totalPieces() }}</span></button>
             <!-- the market money (sales, refunds) waiting to withdraw; Withdraw lives inside it -->
-            <button type="button" class="opt" (click)="go('balance')">{{ t('atmWithdrawable') }} <span class="n">Ξ {{ fundsShown() }} <small class="fiat">{{ fiat(funds() ? fundsTotal() : null) }}</small></span></button>
+            <button type="button" class="opt" (click)="go('balance')">{{ t('atmWithdrawable') }} <span class="n"><i class="eth-icon" aria-label="ETH"></i> {{ fundsShown() }} <small class="fiat">{{ fiat(funds() ? fundsTotal() : null) }}</small></span></button>
             <button type="button" class="opt" (click)="openLog()">{{ t('atmTxLog') }}</button>
             <!-- every collection's market cap, in the same rows as My collectibles -->
             <button type="button" class="opt" (click)="go('reserve')">{{ t('atmReserve') }}</button>
@@ -70,7 +70,7 @@
       @case ('reserve') {
         <div class="page">
           <p class="prompt">{{ t('atmReserve') }}</p>
-          <div class="total"><span>{{ t('atmReserveTotal') }}</span><b>Ξ{{ valueShown(reserveTotal()) }} <small class="fiat">{{ fiat(reserveTotal()) }}</small></b></div>
+          <div class="total"><span>{{ t('atmReserveTotal') }}</span><b><i class="eth-icon" aria-label="ETH"></i>{{ valueShown(reserveTotal()) }} <small class="fiat">{{ fiat(reserveTotal()) }}</small></b></div>
           <!-- what the caps are worked out from: the floor, or the average of the cheapest 35% of the listings -->
           <div class="basis" role="group" [attr.aria-label]="t('atmBasis')">
             @for (b of bases; track b.key) {
@@ -80,7 +80,7 @@
           <p class="basis-means">{{ t(basisMeans()) }}</p>
           <!-- all collections together: volume and sales on record -->
           @if (salesTotal(); as st) {
-            <p class="worth reserve-sum"><span>{{ t('atmVolume') }} <b>Ξ{{ st.volume.toLocaleString('en-US', { maximumFractionDigits: 2 }) }}</b> <small class="fiat">{{ fiat(st.volume) }}</small></span><span>{{ t('atmSales') }} <b>{{ st.n | number }}</b></span>@if (st.n) {<span>{{ t('atmAvgSale') }} <b>Ξ{{ valueShown(st.volume / st.n) }}</b></span>}<span>{{ t('atmHolders') }} <b>{{ holders()?.['*'] != null ? (holders()!['*'] | number) : '—' }}</b></span></p>
+            <p class="worth reserve-sum"><span>{{ t('atmVolume') }} <b><i class="eth-icon" aria-label="ETH"></i>{{ st.volume.toLocaleString('en-US', { maximumFractionDigits: 2 }) }}</b> <small class="fiat">{{ fiat(st.volume) }}</small></span><span>{{ t('atmSales') }} <b>{{ st.n | number }}</b></span>@if (st.n) {<span>{{ t('atmAvgSale') }} <b><i class="eth-icon" aria-label="ETH"></i>{{ valueShown(st.volume / st.n) }}</b></span>}<span>{{ t('atmHolders') }} <b>{{ holders()?.['*'] != null ? (holders()!['*'] | number) : '—' }}</b></span></p>
           }
           <!-- one table: the column names once at the top, plain figures in the rows, one line a collection -->
           <div class="list rs-table">
@@ -106,13 +106,13 @@
                   </span>
                   <span class="r-name">{{ c.name }}</span>
                 </span>
-                <span>{{ xi(reserveAsk(c.slug)) }}</span>
-                <span>{{ so ? xi(topSaleOf(c.slug)) : '…' }}@if (topSale(c.slug)) {<sup>*</sup>}</span>
+                <span [innerHTML]="xi(reserveAsk(c.slug))"></span>
+                <span><span [innerHTML]="so ? xi(topSaleOf(c.slug)) : '…'"></span>@if (topSale(c.slug)) {<sup>*</sup>}</span>
                 <span class="c-more">{{ listed()[c.slug] || 0 }}</span>
                 <span class="c-more">{{ holders()?.[c.slug] != null ? (holders()![c.slug] | number) : '—' }}</span>
-                <span class="c-more">{{ so ? 'Ξ' + so.volume.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '…' }}</span>
+                <span class="c-more">@if (so) {<i class="eth-icon" aria-label="ETH"></i>{{ so.volume.toLocaleString('en-US', { maximumFractionDigits: 2 }) }}} @else {…}</span>
                 <span class="c-more">{{ c.supply | number }}</span>
-                <span class="c-cap r-v">{{ xi(marketCap(c)) }}<small class="fiat">{{ fiat(marketCap(c)) }}</small></span>
+                <span class="c-cap r-v"><span [innerHTML]="xi(marketCap(c))"></span><small class="fiat">{{ fiat(marketCap(c)) }}</small></span>
               </div>
             }
           </div>
@@ -155,14 +155,14 @@
         <div class="page">
           <p class="prompt">{{ t('atmChooseCollection') }}</p>
           <!-- what it's all worth at today's floors, as one summary line like the rows below -->
-          <div class="total"><span>{{ t('atmValueTotal') }}</span><b>Ξ{{ valueShown(totalValue()) }} <small class="fiat">{{ fiat(totalValue()) }}</small></b></div>
+          <div class="total"><span>{{ t('atmValueTotal') }}</span><b><i class="eth-icon" aria-label="ETH"></i>{{ valueShown(totalValue()) }} <small class="fiat">{{ fiat(totalValue()) }}</small></b></div>
           <div class="list">
             @for (g of groups; track g.slug) {
               <button type="button" class="row" [style.--row]="g.accent" (click)="openGroup(g)">
                 @if (g.logo) { <img [src]="g.logo" alt="" /> }
                 <span class="r-name">{{ g.name }}</span>
                 <span class="r-n">{{ g.items.length }}</span>
-                <span class="r-v">Ξ{{ valueShown(groupValue(g)) }}<small class="fiat">{{ fiat(groupValue(g)) }}</small></span>
+                <span class="r-v"><i class="eth-icon" aria-label="ETH"></i>{{ valueShown(groupValue(g)) }}<small class="fiat">{{ fiat(groupValue(g)) }}</small></span>
               </button>
             }
           </div>
@@ -181,7 +181,7 @@
         @if (group(); as g) {
           <div class="page">
             <p class="prompt">{{ g.name }} · {{ g.items.length }} — {{ t('atmChoosePiece') }}</p>
-            <p class="worth"><span>{{ t('atmFloor') }} <b>Ξ{{ valueShown(floors()?.[g.slug] ?? null) }}</b> <small class="fiat">{{ fiat(floors()?.[g.slug] ?? null) }}</small></span><span>{{ t('atmValue') }} <b>Ξ{{ valueShown(groupValue(g)) }}</b> <small class="fiat">{{ fiat(groupValue(g)) }}</small></span></p>
+            <p class="worth"><span>{{ t('atmFloor') }} <b><i class="eth-icon" aria-label="ETH"></i>{{ valueShown(floors()?.[g.slug] ?? null) }}</b> <small class="fiat">{{ fiat(floors()?.[g.slug] ?? null) }}</small></span><span>{{ t('atmValue') }} <b><i class="eth-icon" aria-label="ETH"></i>{{ valueShown(groupValue(g)) }}</b> <small class="fiat">{{ fiat(groupValue(g)) }}</small></span></p>
             <div class="pieces">
               @for (p of g.items; track p.hashId) {
                 <button type="button" class="pc" [class.listed]="!!p.listing" [class.escrow]="p.isEscrowed"
@@ -218,14 +218,14 @@
           @if ((funds() || []).length) {
             <ul class="ledger">
               @for (x of funds() || []; track x.market) {
-                <li><span>{{ x.kind === 'quantumphunks' ? t('atmFundsQp') : t('atmFundsEp') }} <small>{{ x.market.slice(0, 6) }}…{{ x.market.slice(-4) }}</small></span><b>Ξ {{ fundsEth(x.wei) }}</b></li>
+                <li><span>{{ x.kind === 'quantumphunks' ? t('atmFundsQp') : t('atmFundsEp') }} <small>{{ x.market.slice(0, 6) }}…{{ x.market.slice(-4) }}</small></span><b><i class="eth-icon" aria-label="ETH"></i> {{ fundsEth(x.wei) }}</b></li>
               }
             </ul>
           } @else if (funds()) {
-            <p class="prompt big">Ξ 0</p>
+            <p class="prompt big"><i class="eth-icon" aria-label="ETH"></i> 0</p>
             <p class="fine">{{ t('atmNoFunds') }}</p>
           } @else {
-            <p class="prompt big">Ξ {{ fundsShown() }}</p>
+            <p class="prompt big"><i class="eth-icon" aria-label="ETH"></i> {{ fundsShown() }}</p>
           @if (funds() && fiat(fundsTotal())) { <p class="fine">{{ fiat(fundsTotal()) }}</p> }
             @if (fundsFailed()) { <p class="err">{{ t('atmBalanceUnavailable') }}</p> }
           }
@@ -249,7 +249,7 @@
                   <li>
                     <span class="l-date">{{ logDate(e) }}</span>
                     <span class="l-what">{{ t(logLabel(e)) }}@if (e.tokenId !== null && e.tokenId !== undefined) { <b> #{{ e.tokenId | tokenNumber: e.slug }}</b> }@if (logOther(e); as o) { <small class="l-other">{{ (e.from || '').toLowerCase() === (wallet || '').toLowerCase() ? '→' : '←' }} {{ o }}</small> }</span>
-                    <span class="l-val">@if (logValue(e)) { Ξ{{ logValue(e) }} }</span>
+                    <span class="l-val">@if (logValue(e)) { <i class="eth-icon" aria-label="ETH"></i>{{ logValue(e) }} }</span>
                     <a class="l-tx" [href]="explorer(e.txHash)" target="_blank" rel="noopener noreferrer" [attr.aria-label]="t('atmViewTx')">↗</a>
                   </li>
                 }
@@ -331,25 +331,25 @@
             @if (many()) {
               <!-- several pieces: a price each, and one box that fills them all -->
               <p class="prompt">{{ t('atmEnterAmountEach') }}</p>
-              <p class="worth"><span>{{ t('atmCurrentFloor') }} <b>Ξ{{ valueShown(floors()?.[group()?.slug || ''] ?? null) }}</b> <small class="fiat">{{ fiat(floors()?.[group()?.slug || ''] ?? null) }}</small></span></p>
+              <p class="worth"><span>{{ t('atmCurrentFloor') }} <b><i class="eth-icon" aria-label="ETH"></i>{{ valueShown(floors()?.[group()?.slug || ''] ?? null) }}</b> <small class="fiat">{{ fiat(floors()?.[group()?.slug || ''] ?? null) }}</small></span></p>
               <label class="price-all">
                 <span>{{ t('atmSamePriceAll') }}</span>
-                <span class="pin"><b>Ξ</b><input inputmode="decimal" placeholder="0.00" [ngModel]="allPrice" (ngModelChange)="setAllPrices($event)" autocomplete="off" /></span>
+                <span class="pin"><b><i class="eth-icon" aria-label="ETH"></i></b><input inputmode="decimal" placeholder="0.00" [ngModel]="allPrice" (ngModelChange)="setAllPrices($event)" autocomplete="off" /></span>
               </label>
               <ul class="price-list">
                 @for (q of targets('sell'); track q.hashId) {
                   <li>
                     <span class="face"><app-phunk-image [sha]="q.sha" [alt]="'#' + q.tokenId" /></span>
                     <span class="pl-id">#{{ q.tokenId | tokenNumber: q.slug }}</span>
-                    <span class="pin"><b>Ξ</b><input inputmode="decimal" placeholder="0.00" [ngModel]="prices()[q.hashId] || ''" (ngModelChange)="setPrice(q.hashId, $event)" autocomplete="off" /></span>
+                    <span class="pin"><b><i class="eth-icon" aria-label="ETH"></i></b><input inputmode="decimal" placeholder="0.00" [ngModel]="prices()[q.hashId] || ''" (ngModelChange)="setPrice(q.hashId, $event)" autocomplete="off" /></span>
                   </li>
                 }
               </ul>
-              <p class="worth"><span>{{ t('atmTotal') }} <b>Ξ{{ pricesTotal() }}</b></span></p>
+              <p class="worth"><span>{{ t('atmTotal') }} <b><i class="eth-icon" aria-label="ETH"></i>{{ pricesTotal() }}</b></span></p>
             } @else {
               <p class="prompt">{{ t('atmEnterAmount') }}</p>
-              <p class="worth"><span>{{ t('atmCurrentFloor') }} <b>Ξ{{ valueShown(floors()?.[group()?.slug || ''] ?? null) }}</b> <small class="fiat">{{ fiat(floors()?.[group()?.slug || ''] ?? null) }}</small></span></p>
-              <div class="amount" [class.empty]="!amount()"><span class="eth">Ξ</span>{{ amount() || '0.00' }}</div>
+              <p class="worth"><span>{{ t('atmCurrentFloor') }} <b><i class="eth-icon" aria-label="ETH"></i>{{ valueShown(floors()?.[group()?.slug || ''] ?? null) }}</b> <small class="fiat">{{ fiat(floors()?.[group()?.slug || ''] ?? null) }}</small></span></p>
+              <div class="amount" [class.empty]="!amount()"><span class="eth"><i class="eth-icon" aria-label="ETH"></i></span>{{ amount() || '0.00' }}</div>
               <div class="keypad">
                 @for (k of keypad; track k) { <button type="button" (click)="press(k)">{{ k }}</button> }
               </div>

@@ -1,0 +1,388 @@
+@use 'abstracts/variables' as *;
+
+// The QuantumPhunks theme (set on open): --base-color is the #67cdff blue, --background the
+// #0c141a navy, --button-color the pink. Colours are rgb triplets. --tile is each collection's
+// own theme accent, set inline, behind its logo and pieces.
+:host {
+  display: block;
+  padding-top: calc(var(--header-height) + 3rem);
+  min-height: 100vh;
+  --accent: var(--base-color);
+  --line: rgba(var(--text-color), .1);
+  --pixel: var(--secondary-font-stack);
+}
+
+.home {
+  padding: 0 4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 5rem;
+
+  @media (max-width: $mobile) { padding: 0 1.5rem; gap: 4rem; }
+}
+
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+small { display: block; font-size: 1.2rem; opacity: .5; &.inline { display: inline; } }
+.dim { opacity: .35; font-weight: 400; }
+.accent { color: rgb(var(--accent)); }
+
+app-phunk-image { display: block; width: 100%; height: 100%; }
+.logo, .thumb, .art, .strip-tile, .band-tile, .card-art > span {
+  display: block;
+  overflow: hidden;
+  background: var(--tile, rgba(var(--text-color), .1));
+  image-rendering: pixelated;
+  img { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+}
+
+.dot {
+  display: inline-block;
+  width: .8rem;
+  height: .8rem;
+  margin-right: .6rem;
+  background: rgb(var(--transferred-color));
+  animation: blink 1.6s steps(1) infinite;
+}
+@keyframes blink { 50% { opacity: .2; } }
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2rem;
+
+  h2 { font-size: 3rem; font-weight: 700; margin: 0 1rem 0 0; }
+  @media (max-width: $mobile) { flex-wrap: wrap; h2 { font-size: 2.4rem; } }
+}
+
+// the boxed switches: active one filled, the rest quiet
+.seg {
+  display: flex;
+  gap: .2rem;
+  &.periods { margin-left: auto; }
+
+  button {
+    height: 4rem;
+    min-width: 4rem;
+    padding: 0 1.1rem;
+    font-family: var(--pixel);
+    font-size: 1.4rem;
+    opacity: .5;
+    transition: opacity .15s;
+
+    &:hover { opacity: .85; }
+    &.on { opacity: 1; color: rgb(var(--accent)); background: rgba(var(--text-color), .1); }
+    svg { width: 1.4rem; height: 1.4rem; fill: currentColor; display: block; margin: auto; }
+  }
+}
+
+// ------------------------------------------------------------------ featured
+.featured { overflow: hidden; }
+
+// the rotating row: slides one card left, then the first card moves to the end
+.featured-track {
+  display: flex;
+  gap: 1.6rem;
+  will-change: transform;
+}
+
+.feature {
+  flex: 0 0 25rem;
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 6.4rem;
+  padding: .8rem;
+  overflow: hidden;
+  background: rgba(var(--text-color), .06);
+  transition: background .15s;
+
+  &:hover { background: rgba(var(--text-color), .12); }
+
+  // the collection's pieces on its colour, fading in from the left
+  .band {
+    position: absolute;
+    inset: 0 0 0 30%;
+    display: flex;
+    opacity: .45;
+    mask-image: linear-gradient(to right, transparent, #000 60%);
+  }
+  .band-tile { flex: 0 0 auto; height: 100%; aspect-ratio: 1; }
+
+  .logo { position: relative; flex: 0 0 auto; width: 4.8rem; height: 4.8rem; }
+
+  .feature-text {
+    position: relative;
+    margin-left: auto;
+    text-align: right;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
+    b { display: inline-block; font-size: 1.4rem; white-space: nowrap; }
+    > span { display: block; font-size: 1.25rem; }
+    .verified { width: 1.3rem; height: 1.3rem; margin-left: .2rem; }
+  }
+}
+
+// ------------------------------------------------------------------ table + feed
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 49rem;
+  gap: 2rem;
+  // the feed stretches to the table's height (and no further): it ends level with the last row
+  align-items: stretch;
+
+  @media (max-width: 1150px) { grid-template-columns: 1fr; }
+}
+
+.tr {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) 12rem 12rem 9rem;
+  align-items: center;
+  gap: 1rem;
+  min-height: 5.8rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.5rem;
+
+  &:not(.th):hover { background: rgba(var(--text-color), .04); }
+
+  &.th {
+    min-height: 4.6rem;
+    font-family: var(--pixel);
+    font-size: 1.2rem;
+    text-transform: uppercase;
+    opacity: .6;
+  }
+
+  .rank { padding-left: .6rem; opacity: .7; }
+  // figures stay inside their own column: never spill over the name next to them
+  .num { text-align: right; min-width: 0; overflow: hidden; b { font-weight: 600; } > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+
+  @media (max-width: $mobile) {
+    grid-template-columns: 2.6rem minmax(0, 1fr) 9rem;
+    .num:nth-child(4), .opt { display: none; }
+  }
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+
+  .logo { flex: 0 0 auto; width: 4rem; height: 4rem; }
+  b { flex: 0 1 auto; min-width: 0; font-size: 1.6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  // the collection's pieces, fading out to the right
+  .strip {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    gap: .2rem;
+    overflow: hidden;
+    opacity: .85;
+    // more of the collection on show: full strength for most of the cell, fading only at the very end
+    mask-image: linear-gradient(to right, #000 75%, transparent);
+    @media (max-width: 1300px) { display: none; }
+  }
+  .strip-tile { flex: 0 0 auto; width: 3.6rem; height: 3.6rem; }
+}
+
+.top-sale {
+  display: inline-flex;
+  align-items: center;
+  gap: .8rem;
+  .thumb { width: 3.6rem; height: 3.6rem; }
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: 1.6rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  background: rgba(var(--text-color), .06);
+  &:hover { background: rgba(var(--text-color), .12); }
+
+  .card-art { display: grid; grid-template-columns: 1fr 1fr; > span { aspect-ratio: 1; } }
+  .card-name {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    padding: 1rem 1rem .4rem;
+    font-size: 1.5rem;
+    .logo { width: 2.6rem; height: 2.6rem; }
+  }
+  .card-stats {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .4rem 1rem 1.2rem;
+    font-size: 1.4rem;
+    small { font-family: var(--pixel); font-size: 1rem; text-transform: uppercase; }
+    span:last-child { text-align: right; }
+  }
+}
+
+// the feed: a solid block of the theme blue on a pink offset frame
+.feed {
+  // size containment: the panel adds no height of its own to the row, so the table sets it and
+  // the list scrolls inside
+  contain: size;
+  min-height: 30rem;
+  display: flex;
+  flex-direction: column;
+  color: rgb(var(--black));
+  background: rgb(var(--accent));
+  box-shadow: .6rem .6rem 0 rgb(var(--button-color));
+  margin: 0 .6rem .6rem 0;
+
+  @media (max-width: 1150px) { contain: none; height: 52rem; }
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 1.4rem 1.4rem 0;
+  padding-bottom: 1.2rem;
+  border-bottom: 1px solid rgba(var(--black), .2);
+
+  .tab {
+    display: inline-flex;
+    align-items: center;
+    padding: .7rem 1rem;
+    font-family: var(--pixel);
+    font-size: 1.3rem;
+    text-transform: uppercase;
+    background: rgb(var(--black));
+    color: rgb(var(--white));
+  }
+
+  // the market's mark in the panel's dark ink. The svg (184 wide) carries a divider line at
+  // x 148 after the wordmark (ends ~138): the box shows only the first 138/184 of it.
+  .feed-logo {
+    display: block;
+    height: 3rem;
+    width: calc(3rem * 138 / 42.067);
+    overflow: hidden;
+    img { display: block; height: 100%; width: auto; max-width: none; filter: brightness(0); opacity: .85; }
+  }
+}
+
+.feed-list {
+  flex: 1 1 0;
+  min-height: 0;
+  list-style: none;
+  margin: 0;
+  padding: .6rem 1.4rem 1.2rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--black), .4) transparent;
+
+  a {
+    display: grid;
+    grid-template-columns: 3rem 3.8rem minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 1rem;
+    padding: .8rem 0;
+    &:hover b { text-decoration: underline; }
+  }
+
+  .empty { padding: 3rem 0; text-align: center; opacity: .6; }
+  .when { font-family: var(--pixel); font-size: 1rem; opacity: .6; text-align: right; }
+  .thumb { width: 3.8rem; height: 3.8rem; }
+  .what {
+    min-width: 0;
+    b, small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    b { font-family: var(--pixel); font-weight: 400; font-size: 1.3rem; text-transform: uppercase; }
+    small { font-family: var(--pixel); font-size: 1rem; text-transform: uppercase; opacity: .6; }
+  }
+  .hops { font-family: var(--pixel); font-size: 1rem; opacity: .55; white-space: nowrap; }
+  .price { font-family: var(--pixel); font-size: 1.3rem; text-align: right; white-space: nowrap; min-width: 7.4rem; }
+}
+
+// ------------------------------------------------------------------ auction + recent sales
+.piece {
+  display: flex;
+  flex-direction: column;
+  gap: .2rem;
+  min-width: 0;
+  font-size: 1.2rem;
+
+  .art { aspect-ratio: 1; margin-bottom: .6rem; }
+  &:hover .art { outline: 2px solid rgb(var(--accent)); }
+  b { font-size: 1.25rem; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+  .sub { font-size: 1.05rem; opacity: .7; }
+  .labels { font-family: var(--pixel); font-size: .9rem; text-transform: uppercase; opacity: .55; margin-top: .4rem; }
+}
+
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: .2rem .6rem;
+  font-family: var(--pixel);
+  font-size: .95rem;
+  text-transform: uppercase;
+
+  &.live { background: rgb(var(--accent)); color: rgb(var(--black)); }
+  &.sold { background: rgb(var(--button-color)); color: rgb(var(--white)); }
+  &.ended { background: rgba(var(--text-color), .15); color: rgb(var(--text-color)); }
+}
+
+.arrows {
+  margin-left: auto;
+  display: flex;
+  gap: .4rem;
+  button {
+    display: grid;
+    place-items: center;
+    width: 3.6rem;
+    height: 3.6rem;
+    background: rgb(var(--accent));
+    color: rgb(var(--black));
+    box-shadow: .3rem .3rem 0 rgb(var(--button-color));
+    svg { width: 1.2rem; height: 1.2rem; fill: currentColor; }
+    &:active { transform: translate(.2rem, .2rem); box-shadow: .1rem .1rem 0 rgb(var(--button-color)); }
+  }
+}
+
+.sales-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 13rem;
+  gap: 1.2rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+// ------------------------------------------------------------------ marks
+// the Ethereum coin before every price, in Ethereum's own colours
+.eth {
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: .3em;
+  vertical-align: -.16em;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%23627EEA'/><g fill='%23fff'><path fill-opacity='.6' d='M16.5 4v8.87l7.5 3.35z'/><path d='M16.5 4 9 16.22l7.5-3.35z'/><path fill-opacity='.6' d='M16.5 21.97V28L24 17.62z'/><path d='M16.5 28v-6.03L9 17.62z'/><path fill-opacity='.2' d='m16.5 20.57 7.5-4.35-7.5-3.35z'/><path fill-opacity='.6' d='m9 16.22 7.5 4.35v-7.7z'/></g></svg>") center / contain no-repeat;
+}
+
+// verified: every collection on the market is ours
+.verified {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-left: .3rem;
+  vertical-align: -.2rem;
+
+  // in the table and grid the name sits in a flex row whose gap already spaces it: pull it in
+  .name &, .card-name & { margin-left: -.6rem; }
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12.00 0.00 L14.67 2.05 L18.00 1.61 L19.28 4.72 L22.39 6.00 L21.95 9.33 L24.00 12.00 L21.95 14.67 L22.39 18.00 L19.28 19.28 L18.00 22.39 L14.67 21.95 L12.00 24.00 L9.33 21.95 L6.00 22.39 L4.72 19.28 L1.61 18.00 L2.05 14.67 L0.00 12.00 L2.05 9.33 L1.61 6.00 L4.72 4.72 L6.00 1.61 L9.33 2.05Z' fill='%2367cdff' stroke='%2367cdff' stroke-width='1.6' stroke-linejoin='round'/><path d='M7.2 12.3l3.2 3.2 6.4-6.6' fill='none' stroke='%230c141a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>") center / contain no-repeat;
+}

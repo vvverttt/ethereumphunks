@@ -5,6 +5,6 @@
 <div class="ps-bar">
   <app-address class="ps-who" [address]="address" />
   <span class="ps-stat">{{ t(own() ? 'atmMyCollectibles' : 'atmCollectibles') }} <b>{{ count === null ? '…' : (count | number) }}</b></span>
-  <span class="ps-stat">{{ t('atmFloor') }} <b>Ξ{{ eth(floor()) }}</b></span>
-  <span class="ps-stat">{{ t('atmValue') }} <b>Ξ{{ eth(value()) }}</b>@if (usd() && value()) {<small>{{ value()! * usd()! | fiat: 'short' }}</small>}</span>
+  <span class="ps-stat">{{ t('atmFloor') }} <b><i class="eth-icon" aria-label="ETH"></i>{{ eth(floor()) }}</b></span>
+  <span class="ps-stat">{{ t('atmValue') }} <b><i class="eth-icon" aria-label="ETH"></i>{{ eth(value()) }}</b>@if (usd() && value()) {<small>{{ value()! * usd()! | fiat: 'short' }}</small>}</span>
 </div>

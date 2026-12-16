@@ -100,7 +100,7 @@
               @if (isDeadListing(phunk)) {
                 <span class="dead">{{ t('gridDeadListing') }}</span>
               } @else {
-                <span class="price">{{ (listing.minValue | weiToEth) | number : '1.0-5' }}Ξ</span>@if (usd$ | async; as usd) {<span class="fiat">{{ ((listing.minValue | weiToEth) * usd) | fiat: 'short' }}</span>}
+                <span class="price"><i class="eth-icon" aria-label="ETH"></i>{{ (listing.minValue | weiToEth) | number : '1.0-5' }}</span>@if (usd$ | async; as usd) {<span class="fiat">{{ ((listing.minValue | weiToEth) * usd) | fiat: 'short' }}</span>}
               }
             }
           </div>
@@ -121,7 +121,7 @@
             ) {
               @if (displayListing(phunk); as listing) {
                 <p class="price" i18n>
-                  <span>{{ (listing.minValue | weiToEth) | number : '1.0-5' }}Ξ</span>@if (usd$ | async; as usd) {<span class="fiat">{{ ((listing.minValue | weiToEth) * usd) | fiat: 'short' }}</span>}
+                  <span><i class="eth-icon" aria-label="ETH"></i>{{ (listing.minValue | weiToEth) | number : '1.0-5' }}</span>@if (usd$ | async; as usd) {<span class="fiat">{{ ((listing.minValue | weiToEth) * usd) | fiat: 'short' }}</span>}
                 </p>
                 @if (isDeadListing(phunk)) {
                   <p class="dead-bid-label">{{ t('gridDeadListing') }}</p>
@@ -138,7 +138,7 @@
             ) {
               @if (phunk.bid; as bid) {
                 <p class="price" i18n>
-                  <span>{{ (bid.value | weiToEth) }}Ξ</span>@if (usd$ | async; as usd) {<span class="fiat">{{ ((bid.value | weiToEth) * usd) | fiat: 'short' }}</span>}
+                  <span><i class="eth-icon" aria-label="ETH"></i>{{ (bid.value | weiToEth) }}</span>@if (usd$ | async; as usd) {<span class="fiat">{{ ((bid.value | weiToEth) * usd) | fiat: 'short' }}</span>}
                 </p>
                 @if (isDeadBid(phunk)) {
                   <p class="dead-bid-label">{{ t('gridDeadBid') }}</p>
@@ -222,7 +222,7 @@
                   @if (displayListing(z); as listing) {
                     <div><dt>{{ t('packBackPrice') }}</dt><dd>
                       @if (isDeadListing(z)) { {{ t('gridDeadListing') }} }
-                      @else { {{ (listing.minValue | weiToEth) | number : '1.0-5' }}Ξ@if (usd$ | async; as usd) { · {{ ((listing.minValue | weiToEth) * usd) | fiat: 'short' }}} }
+                      @else { <i class="eth-icon" aria-label="ETH"></i>{{ (listing.minValue | weiToEth) | number : '1.0-5' }}@if (usd$ | async; as usd) { · {{ ((listing.minValue | weiToEth) * usd) | fiat: 'short' }}} }
                     </dd></div>
                   }
                   <div><dt>{{ t('packBackMarket') }}</dt><dd>{{ onEtherPhunksMarket(z) ? 'EtherPhunks Market' : 'QuantumPhunks Market' }}</dd></div>
@@ -250,7 +250,7 @@
             @if (isDeadListing(z)) {
               <span class="dead">{{ t('gridDeadListing') }}</span>
             } @else {
-              <span class="price">{{ (listing.minValue | weiToEth) | number : '1.0-5' }}Ξ</span>@if (usd$ | async; as usd) {<span class="fiat">{{ ((listing.minValue | weiToEth) * usd) | fiat: 'short' }}</span>}
+              <span class="price"><i class="eth-icon" aria-label="ETH"></i>{{ (listing.minValue | weiToEth) | number : '1.0-5' }}</span>@if (usd$ | async; as usd) {<span class="fiat">{{ ((listing.minValue | weiToEth) * usd) | fiat: 'short' }}</span>}
             }
           }
         </div>

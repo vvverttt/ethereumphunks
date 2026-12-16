@@ -23,6 +23,7 @@ import { AuctionSliderComponent } from '@/components/auction/auction-slider/auct
 import { AuctionSwitchComponent } from '@/components/auction/auction-switch/auction-switch.component';
 import { AuctionAboutComponent } from '@/components/auction/auction-about/auction-about.component';
 import { IS_BOT } from '@/utils/is-bot';
+import { auctionPeriodMs } from '@/utils/visible-interval';
 import { animationFor } from '@/utils/phunk-animation';
 
 const ZERO = '0x0000000000000000000000000000000000000000';
@@ -129,12 +130,21 @@ export class Auction721PageComponent implements OnInit, OnDestroy {
 
   private poll?: ReturnType<typeof setTimeout>;
   private destroyed = false;
+  /** signed in (wallet connected): only then does the near-the-end fast cadence run */
+  private signedIn = false;
+  private connSub?: Subscription;
 
   t(key: string, params?: Record<string, string | number>): string {
     return this.prefs.t(key, params);
   }
 
   async ngOnInit() {
+    // signing in while an auction is open reads it now, then on the signed-in cadence
+    this.connSub = this.connected$.subscribe((c) => {
+      const was = this.signedIn;
+      this.signedIn = !!c;
+      if (c && !was && this.poll && !this.destroyed) { clearTimeout(this.poll); void this.refreshLive(); }
+    });
     // The ERC-721 house wears the Phunkmas Christmas theme from first paint (they are first up), never the
     // Halloween one; once the piece is known, a non-Phunkmas piece switches it to the v67 blue (showRow).
     this.applyTheme(null);
@@ -152,6 +162,7 @@ export class Auction721PageComponent implements OnInit, OnDestroy {
   ngOnDestroy() {
     this.destroyed = true;
     this.headerSub?.unsubscribe();
+    this.connSub?.unsubscribe();
     if (this.poll) clearTimeout(this.poll);
   }
 
@@ -226,8 +237,8 @@ export class Auction721PageComponent implements OnInit, OnDestroy {
     if (!this.minBidExact()) this.reservePrice.set(formatEther(BigInt(r.amount ?? '0') || 1_000_000_000_000_000n));
   }
 
-  /** Contract reads for the open auction; reschedules itself (60 s, 10 s in the last 2 minutes,
-   *  the same cadence as the Ethscriptions house). No reads while the tab is hidden: it checks
+  /** Contract reads for the open auction; reschedules itself on the shared auctionPeriodMs cadence
+   *  (signed in: 10 min, then 60 s in the last 15 minutes, 10 s in the last 2; not signed in: 10 min). No reads while the tab is hidden: it checks
    *  back every 10 s for free and reads at once when the visitor returns. */
   private async refreshLive() {
     if (this.destroyed || this.isHistorical()) return;
@@ -262,7 +273,7 @@ export class Auction721PageComponent implements OnInit, OnDestroy {
       }
       if (l.settled) return; // nothing open any more: stop all RPC
       const left = l.endTime - Math.floor(Date.now() / 1000);
-      this.poll = setTimeout(() => this.refreshLive(), left < 120 ? 10_000 : 60_000);
+      this.poll = setTimeout(() => this.refreshLive(), auctionPeriodMs(left * 1000, this.signedIn));
     } catch (e) {
       console.warn('auction721 live read failed', e);
       this.poll = setTimeout(() => this.refreshLive(), 60_000);

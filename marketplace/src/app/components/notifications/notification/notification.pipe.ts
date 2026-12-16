@@ -72,7 +72,7 @@ export class NotificationPipe implements PipeTransform {
     },
     body: {
       event: {
-        message: 'Sold for <strong>%value%Ξ</strong>'
+        message: 'Sold for <strong><i class="eth-icon"></i>%value%</strong>'
       },
       wallet: {
         message: 'notifSubmitWallet'
@@ -154,7 +154,7 @@ export class NotificationPipe implements PipeTransform {
 
     if (type === 'body') {
       if (notif.type === 'event') {
-        return `${this.preferences.t('notifSoldFor')} <strong>${notif.value}Ξ</strong>`;
+        return `${this.preferences.t('notifSoldFor')} <strong><i class="eth-icon"></i>${notif.value}</strong>`;
       }
 
       if (notif.isBatch && notif.hashIds) {

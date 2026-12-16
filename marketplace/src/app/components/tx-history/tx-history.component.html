@@ -76,7 +76,7 @@
                 <div class="cell-inner value">
                   @if (event.value; as value) {
                     @if ((value | weiToEth); as price) {
-                      {{ price | number : '1.0-5' }}Ξ
+                      <i class="eth-icon" aria-label="ETH"></i>{{ price | number : '1.0-5' }}
                     } @else {
                       <ng-template [ngTemplateOutlet]="placeholderCell" />
                     }

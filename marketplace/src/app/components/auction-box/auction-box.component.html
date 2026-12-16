@@ -19,7 +19,7 @@
           </div>
           <div class="stat">
             <span class="label">{{ t('current') }}</span>
-            <span class="value">Ξ{{ bidEth() }}</span>
+            <span class="value"><i class="eth-icon" aria-label="ETH"></i>{{ bidEth() }}</span>
           </div>
           <div class="stat">
             <span class="label">{{ t('timeRemaining') }}</span>
@@ -31,7 +31,7 @@
       @if (!ended()) {
         <form class="bid" (ngSubmit)="placeBid()">
           <label>
-            <span class="eth">Ξ</span>
+            <span class="eth"><i class="eth-icon" aria-label="ETH"></i></span>
             <input type="number" name="bid" step="any" min="0" inputmode="decimal"
                    [(ngModel)]="bidValue" [placeholder]="minBid()" [disabled]="pending()"
                    (focus)="readExactMin()" />

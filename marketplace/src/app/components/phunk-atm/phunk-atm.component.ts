@@ -390,7 +390,7 @@ export class PhunkAtmComponent implements OnChanges, OnInit {
   /** a table figure: "Ξ0.15", or "—" with none ("…" while the floors are read) */
   xi(v: number | null | undefined): string {
     if (!this.floors()) return this.floorsFailed() ? '—' : '…';
-    return v === null || v === undefined ? '—' : 'Ξ' + this.valueShown(v);
+    return v === null || v === undefined ? '—' : '<i class="eth-icon"></i>' + this.valueShown(v);
   }
   /** the pinned top sale a collection is valued at, if it is one of those */
   topSale(slug: string): number | null { return VALUED_AT_TOP_SALE[slug] ?? null; }

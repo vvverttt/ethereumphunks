@@ -9,7 +9,7 @@
       <ng-container *ngIf="auctionComplete; else current">{{ t('winning') }}</ng-container>
       <ng-template #current>{{ t('current') }}</ng-template>
     </div>
-    <div class="value"><span class="eth-symbol">Ξ</span>{{ ((auction.amount | weiToEth) || '0') | number }}</div>
+    <div class="value"><span class="eth-symbol"><i class="eth-icon" aria-label="ETH"></i></span>{{ ((auction.amount | weiToEth) || '0') | number }}</div>
   </div>
 
   <div class="bid-info-item time-remaining">

@@ -50,7 +50,7 @@
           </td>
           <td>
             <div class="cell-inner">
-              Ξ{{ event.value | weiToEth }}
+              <i class="eth-icon" aria-label="ETH"></i>{{ event.value | weiToEth }}
             </div>
           </td>
           <td>
@@ -101,7 +101,7 @@
               event.type !== 'bridgeOut'
             ) {
               <span class="value">
-                Ξ{{ event.value | weiToEth }}<br />
+                <i class="eth-icon" aria-label="ETH"></i>{{ event.value | weiToEth }}<br />
               </span>
             }
 

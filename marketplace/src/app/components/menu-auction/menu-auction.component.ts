@@ -1,5 +1,8 @@
 import { Component, OnDestroy, OnInit, computed, inject, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { Store } from '@ngrx/store';
+import * as appStateSelectors from '@/state/selectors/app-state.selectors';
 import { formatEther } from 'viem';
 
 import { AUCTIONS_LIVE, AuctionService, AuctionData } from '@/services/auction.service';
@@ -34,6 +37,9 @@ export class MenuAuctionComponent implements OnInit, OnDestroy {
   private readonly preferences = inject(PhunkPreferencesService);
   private readonly router = inject(Router);
   private readonly a721 = inject(Auction721Service);
+  private readonly store = inject(Store);
+  /** signed in (wallet connected): only then do the near-the-end fast reads run */
+  private readonly signedIn = toSignal(this.store.select(appStateSelectors.selectConnected), { initialValue: false });
 
   title = input.required<string>();
   /** Clicked through to the auction house. */
@@ -76,7 +82,7 @@ export class MenuAuctionComponent implements OnInit, OnDestroy {
     // Every 60 s, tightening to 10 s in the last 2 minutes.
     this.stopPoll = auctionPoll(() => {
       if (!this.router.url.startsWith('/auction')) load();
-    }, () => this.endTimeMs());
+    }, () => this.endTimeMs(), () => !!this.signedIn());
   }
 
   ngOnDestroy() {

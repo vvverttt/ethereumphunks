@@ -1,0 +1,195 @@
+<div class="home">
+
+  <!-- featured collections: the logo on its colour, a fading band of its pieces, name and floor.
+       Slides along one card every few seconds (paused under the pointer) so every collection comes by. -->
+  <nav class="featured" aria-label="Collections" (mouseenter)="featPaused = true" (mouseleave)="featPaused = false"
+    (focusin)="featPaused = true" (focusout)="featPaused = false">
+    <div class="featured-track" #featuredTrack>
+    @for (c of featured(); track c.slug) {
+      <a class="feature" [routerLink]="['/', c.slug]" [style.--tile]="tile(c.slug)">
+        <span class="band" aria-hidden="true">
+          @for (p of (c.previews || []).slice(0, 5); track $index) {
+            <span class="band-tile"><app-phunk-image [sha]="p.sha" /></span>
+          }
+        </span>
+        <span class="logo">@if (c.image) { <img [src]="c.image" alt="" /> }</span>
+        <span class="feature-text">
+          <b>{{ c.label }}</b><i class="verified" title="Verified" aria-label="Verified"></i>
+          <span>@if (floors()[c.slug] != null) { <i class="eth" aria-label="ETH"></i>{{ eth(floors()[c.slug]) }} } @else { — }</span>
+        </span>
+      </a>
+    }
+    </div>
+  </nav>
+
+  <div class="collections-block">
+  <header class="section-head">
+    <h2>{{ t('homeCollections') }}</h2>
+    <div class="seg">
+      <button type="button" [class.on]="view() === 'list'" (click)="view.set('list')" [attr.aria-label]="t('homeListView')" [title]="t('homeListView')">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M0 0h12v5H0zm1 1v3h10V1zM0 7h12v5H0zm1 1v3h10V8z" /></svg>
+      </button>
+      <button type="button" [class.on]="view() === 'grid'" (click)="view.set('grid')" [attr.aria-label]="t('homeGridView')" [title]="t('homeGridView')">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M0 0h12v12H0zm1 1v4h4V1zm6 0v4h4V1zM1 7v4h4V7zm6 0v4h4V7z" /></svg>
+      </button>
+    </div>
+    <div class="seg periods">
+      @for (p of periods; track p) {
+        <button type="button" [class.on]="period() === p" (click)="setPeriod(p)">{{ p.toUpperCase() }}</button>
+      }
+    </div>
+  </header>
+
+  <div class="top">
+
+    <section class="collections">
+
+      @if (view() === 'list') {
+        <div class="table" role="table">
+          <div class="tr th" role="row">
+            <span>#</span>
+            <span>{{ t('homeCollection') }}</span>
+            <span class="num">{{ t('homeFloor') }}</span>
+            <span class="num">{{ period().toUpperCase() }} {{ t('homeTotalVolume') }}</span>
+            <span class="num opt">{{ t('homeHolders') }}</span>
+          </div>
+          @for (r of rows(); track r.c.slug; let i = $index) {
+            <a class="tr" role="row" [routerLink]="['/', r.c.slug]" [style.--tile]="tile(r.c.slug)">
+              <span class="rank">{{ i + 1 }}</span>
+              <span class="name">
+                <span class="logo">@if (r.c.image) { <img [src]="r.c.image" alt="" /> }</span>
+                <b>{{ r.c.label }}</b><i class="verified" title="Verified" aria-label="Verified"></i>
+                <span class="strip" aria-hidden="true">
+                  @for (p of (r.c.previews || []).slice(0, 20); track $index) {
+                    <span class="strip-tile"><app-phunk-image [sha]="p.sha" /></span>
+                  }
+                </span>
+              </span>
+              <span class="num">
+                <b>@if (r.floor != null) { <i class="eth" aria-label="ETH"></i>{{ eth(r.floor) }} } @else { — }</b>
+                <small>{{ fiat(r.floor) || '—' }}</small>
+              </span>
+              <span class="num">
+                @if (r.volume) {
+                  <b><i class="eth" aria-label="ETH"></i>{{ eth(r.volume) }}</b>
+                  <small>{{ r.sales | number }} {{ r.sales === 1 ? t('homeSale') : t('homeSales') }}</small>
+                } @else { <b class="dim">—</b> }
+              </span>
+              <span class="num opt">
+                @if (r.holders != null) { <b>{{ r.holders | number }}</b> } @else { <b class="dim">—</b> }
+              </span>
+            </a>
+          }
+        </div>
+      } @else {
+        <div class="cards">
+          @for (r of rows(); track r.c.slug) {
+            <a class="card" [routerLink]="['/', r.c.slug]" [style.--tile]="tile(r.c.slug)">
+              <span class="card-art">
+                @for (p of (r.c.previews || []).slice(0, 4); track $index) {
+                  <span><app-phunk-image [sha]="p.sha" /></span>
+                }
+              </span>
+              <span class="card-name">
+                <span class="logo">@if (r.c.image) { <img [src]="r.c.image" alt="" /> }</span>
+                <b>{{ r.c.label }}</b><i class="verified" title="Verified" aria-label="Verified"></i>
+              </span>
+              <span class="card-stats">
+                <span><small>{{ t('homeFloor') }}</small>@if (r.floor != null) { <i class="eth" aria-label="ETH"></i>{{ eth(r.floor) }} } @else { — }</span>
+                <span><small>{{ period().toUpperCase() }} {{ t('homeTotalVolume') }}</small>@if (r.volume) { <i class="eth" aria-label="ETH"></i>{{ eth(r.volume) }} } @else { — }</span>
+              </span>
+            </a>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- the market as it happens, across every collection -->
+    <aside class="feed">
+      <div class="tabs">
+        <span class="tab"><span class="dot"></span>{{ t('homeLive') }}</span>
+        <!-- the wordmark only: the file's divider line on its right is cropped off -->
+        <span class="feed-logo"><img src="assets/quantumphunks-logo.svg" alt="QuantumPhunks Market" /></span>
+      </div>
+      <ol class="feed-list">
+        @for (e of feed(); track e.key) {
+          <li>
+            <a [routerLink]="['/details', e.hashId]">
+              <span class="when">{{ ago(e.at) }}</span>
+              <span class="thumb" [style.--tile]="tile(e.slug)"><app-phunk-image [sha]="e.sha" /></span>
+              <span class="what">
+                <b>{{ name(e) }}</b>
+                <small>{{ collectionName(e.slug) }} · <span class="kind">{{ t('ev' + e.type) }}</span></small>
+              </span>
+              <span class="hops">@if (isSale(e.type) && e.from && e.to) { {{ short(e.from) }} » {{ short(e.to) }} }</span>
+              <span class="price"><i class="eth" aria-label="ETH"></i>{{ eth(e.value) }}</span>
+            </a>
+          </li>
+        } @empty {
+          <li class="empty">{{ t('homeNothingYet') }}</li>
+        }
+      </ol>
+    </aside>
+  </div>
+  </div>
+
+  @if (auction() || pastAuctions().length) {
+    <section>
+      <header class="section-head">
+        <h2>{{ t('homeAuctions') }}</h2>
+        <div class="arrows">
+          <button type="button" (click)="scrollRow(auctionRow, -1)" aria-label="Previous"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M6 0h2v2H6zM4 2h2v2H4zM2 4h2v4H2zM0 5h2v2H0zM4 8h2v2H4zM6 10h2v2H6z"/></svg></button>
+          <button type="button" (click)="scrollRow(auctionRow, 1)" aria-label="Next"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M0 0h2v2H0zM2 2h2v2H2zM4 4h2v4H4zM6 5h2v2H6zM2 8h2v2H2zM0 10h2v2H0z"/></svg></button>
+        </div>
+      </header>
+      <!-- the auction running now, then the ones that have ended, newest first -->
+      <div class="sales-row" #auctionRow>
+        @if (auction(); as a) {
+          <a class="piece" routerLink="/auction" [style.--tile]="tile(a.slug)">
+            <span class="art"><app-phunk-image [sha]="a.sha" /></span>
+            <span class="row"><b class="accent">#{{ num(a) }}</b><span class="badge live"><span class="dot"></span>{{ t('homeLive') }}</span></span>
+            <small class="sub">{{ a.slug ? collectionName(a.slug) : a.name }}</small>
+            <span class="row labels"><span>{{ t('homeCurrentBid') }}</span><span>{{ t('homeEnds') }}</span></span>
+            <span class="row"><span><i class="eth" aria-label="ETH"></i>{{ a.top }}</span><span>{{ left(a.end) }}</span></span>
+            <span class="row labels"><span>{{ a.bids }} {{ a.bids === 1 ? t('homeBid') : t('homeBids') }}</span></span>
+          </a>
+        }
+        @for (p of pastAuctions(); track p.auctionId) {
+          <a class="piece" [routerLink]="p.hashId ? ['/details', p.hashId] : '/auction'" [style.--tile]="tile(p.slug)">
+            <span class="art"><app-phunk-image [sha]="p.sha" /></span>
+            <span class="row">
+              <b class="accent">#{{ num(p) }}</b>
+              <span class="badge" [class.sold]="p.sold" [class.ended]="!p.sold">{{ p.sold ? t('homeSold') : t('homeNoSale') }}</span>
+            </span>
+            <small class="sub">{{ collectionName(p.slug || '') }}</small>
+            <span class="row labels"><span>{{ p.sold ? t('homeWinningBid') : t('homeEnded') }}</span><span>{{ t('homeWinner') }}</span></span>
+            <span class="row"><span>@if (p.sold) { <i class="eth" aria-label="ETH"></i>{{ eth(p.amount) }} } @else { — }</span><span>{{ p.winner ? short0x(p.winner) : '—' }}</span></span>
+            <span class="row labels"><span>{{ ago(p.at) }}</span></span>
+          </a>
+        }
+      </div>
+    </section>
+  }
+
+  @if (recentSales().length) {
+    <section>
+      <header class="section-head">
+        <h2>{{ t('homeRecentSales') }}</h2>
+        <div class="arrows">
+          <button type="button" (click)="scrollRow(salesRow, -1)" aria-label="Previous"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M6 0h2v2H6zM4 2h2v2H4zM2 4h2v4H2zM0 5h2v2H0zM4 8h2v2H4zM6 10h2v2H6z"/></svg></button>
+          <button type="button" (click)="scrollRow(salesRow, 1)" aria-label="Next"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M0 0h2v2H0zM2 2h2v2H2zM4 4h2v4H4zM6 5h2v2H6zM2 8h2v2H2zM0 10h2v2H0z"/></svg></button>
+        </div>
+      </header>
+      <div class="sales-row" #salesRow>
+        @for (s of recentSales(); track s.key) {
+          <a class="piece" [routerLink]="['/details', s.hashId]" [style.--tile]="tile(s.slug)">
+            <span class="art"><app-phunk-image [sha]="s.sha" /></span>
+            <span class="row"><small class="sub">{{ collectionName(s.slug) }}</small><span class="badge sold">{{ t('homeSold') }}</span></span>
+            <b class="accent">{{ name(s) }}</b>
+            <span><i class="eth" aria-label="ETH"></i>{{ eth(s.value) }} <small class="inline">{{ ago(s.at) }}</small></span>
+          </a>
+        }
+      </div>
+    </section>
+  }
+</div>

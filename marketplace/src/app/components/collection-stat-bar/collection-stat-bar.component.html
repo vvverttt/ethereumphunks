@@ -3,7 +3,7 @@
 
     <div class="stat">
       <span class="label">{{ t('statFloor') }}</span>
-      <span class="value">{{ floor() === null ? '—' : eth(floor()) + 'Ξ' }}</span>
+      <span class="value">@if (floor() === null) {—} @else {<i class="eth-icon" aria-label="ETH"></i>{{ eth(floor()) }}}</span>
     </div>
 
     <div class="stat">
@@ -23,7 +23,7 @@
 
     <div class="stat">
       <span class="label">{{ t('statVolume') }}</span>
-      <span class="value">{{ eth(volume()) }}Ξ</span>
+      <span class="value"><i class="eth-icon" aria-label="ETH"></i>{{ eth(volume()) }}</span>
     </div>
 
   </div>

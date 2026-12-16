@@ -39,6 +39,8 @@ export class AuctionBoxComponent implements OnInit, OnDestroy {
   private readonly web3Svc = inject(Web3Service);
   private readonly prefs = inject(PhunkPreferencesService);
   private readonly store = inject<Store<GlobalState>>(Store);
+  /** signed in (wallet connected): only then do the near-the-end fast reads run */
+  private readonly signedIn = toSignal(this.store.select(appStateSelectors.selectConnected), { initialValue: false });
   private readonly router = inject(Router);
 
   image = signal('');
@@ -64,7 +66,8 @@ export class AuctionBoxComponent implements OnInit, OnDestroy {
   private onAuctionPage = toSignal(this.router.events.pipe(
     filter((e) => e instanceof NavigationEnd),
     startWith(null),
-    map(() => this.router.url.startsWith('/auction')),
+    // also not on the home page, whose Auctions section shows the same piece
+    map(() => this.router.url.startsWith('/auction') || /^\/(\?|#|$)/.test(this.router.url)),
   ), { initialValue: false });
 
   open = computed(() => !!this.image() && this.endTime() > 0 && !this.onAuctionPage());
@@ -97,7 +100,7 @@ export class AuctionBoxComponent implements OnInit, OnDestroy {
   async ngOnInit() {
     if (IS_BOT) return;
     await this.load();
-    this.stopPoll = auctionPoll(() => this.load(), () => this.endTime() * 1000);
+    this.stopPoll = auctionPoll(() => this.load(), () => this.endTime() * 1000, () => !!this.signedIn());
     this.tick = setInterval(() => this.now.set(Date.now()), 1000);
   }
 

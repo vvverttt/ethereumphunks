@@ -552,7 +552,7 @@
         <input #sellPriceInput type="number" id="list-price" [formControl]="listPrice" />
 
         <!-- @if (listPrice.value && revShare.value) {
-        <div class="sale-total">Upon sale you receive: Ξ{{ ((listPrice.value || 0) - ((listPrice.value || 0) * ((revShare.value || 0) / 100))) | number : '1.0-6' }}</div>
+        <div class="sale-total">Upon sale you receive: <i class="eth-icon" aria-label="ETH"></i>{{ ((listPrice.value || 0) - ((listPrice.value || 0) * ((revShare.value || 0) / 100))) | number : '1.0-6' }}</div>
         } -->
       <!-- </div> -->
       <!-- <div class="rev-share">
@@ -568,7 +568,7 @@
 
       @if (listPrice.value && revShare.value) {
         <div class="rev-total">
-          Total: Ξ{{ ((listPrice.value || 0) * ((revShare.value || 0) / 100)) | number : '1.0-6' }}
+          Total: <i class="eth-icon" aria-label="ETH"></i>{{ ((listPrice.value || 0) * ((revShare.value || 0) / 100)) | number : '1.0-6' }}
         </div>
       }
     </div> -->
@@ -625,7 +625,7 @@
 
       @if (currentBid()) {
         <p class="small">
-          {{ t('currentBidColon') }} Ξ{{ currentBid()!.value | weiToEth }} {{ t('by') }}
+          {{ t('currentBidColon') }} <i class="eth-icon" aria-label="ETH"></i>{{ currentBid()!.value | weiToEth }} {{ t('by') }}
           <app-address [address]="currentBid()!.bidder"></app-address>
         </p>
       }

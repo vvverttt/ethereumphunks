@@ -24,7 +24,7 @@
             />
 
             <div class="bid-amount-wrapper">
-              <span>Ξ{{ bid.value| weiToEth }}</span>
+              <span><i class="eth-icon" aria-label="ETH"></i>{{ bid.value| weiToEth }}</span>
 
               <a
                 [href]="etherscanLink + '/tx/' + bid.txHash"

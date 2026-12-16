@@ -4,10 +4,10 @@ import { InitialCollectionGuard } from '@/guards/initial-collection.guard';
 import { featureVisibleGuard, hiddenSlugGuard } from '@/guards/visibility.guard';
 
 export const routes: Routes = [
+  // the home page: every collection at a glance (it used to redirect to the default collection)
   {
     path: '',
-    canActivate: [InitialCollectionGuard],
-    component: InitialCollectionGuard,
+    loadComponent: () => import('@/routes/home/home.component').then(mod => mod.HomeComponent),
     pathMatch: 'full',
   },
   {

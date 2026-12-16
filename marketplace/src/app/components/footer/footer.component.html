@@ -50,6 +50,7 @@
         <!-- Lottery contract line hidden until Phupreme launches; restore it from git history. -->
         @if ((config$ | async)?.showAuction !== false) {
           <span>{{ t('auction') }} <a [href]="explorerUrl + '/address/' + c.auction" target="_blank" rel="noopener noreferrer"><app-address [address]="c.auction" /></a></span>
+          <span>ERC-721 Auction <a [href]="explorerUrl + '/address/' + c.auction721" target="_blank" rel="noopener noreferrer"><app-address [address]="c.auction721" /></a></span>
         }
       }
       <span class="version">{{ t('version') }} {{ version }} ({{ buildDate }})</span>
