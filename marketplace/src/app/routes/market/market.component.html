@@ -57,21 +57,7 @@
           <div class="toolbar-wrapper">
             <div class="toolbar">
               <div class="left">
-                @if (marketType !== 'all') {
-                  <div class="sort-wrapper">
-                    <div class="label">{{ t('sort') }}:</div>
-                    <ng-select
-                      class="sort"
-                      [(ngModel)]="activeSortModel"
-                      [items]="sorts"
-                      (change)="setSort($event)"
-                      [searchable]="false"
-                      [clearable]="false">
-                      <ng-template ng-label-tmp let-item="item">{{ sortLabel(item.value) }}</ng-template>
-                      <ng-template ng-option-tmp let-item="item">{{ sortLabel(item.value) }}</ng-template>
-                    </ng-select>
-                  </div>
-                }
+                <!-- sort lives in the filter row below -->
               </div>
 
               <div class="right">
@@ -132,6 +118,7 @@
                            contract. The QP market has no batch offer/escrow, so List/Escrow/Withdraw
                            stay hidden — single-item List/Buy live on the item page. -->
                       @if (isErc721c(collection.slug)) {
+                        <button (click)="batchAction('list')" [class.disabled]="!actionsState.canList">{{ t('list') }}</button>
                         <button (click)="batchAction('transfer')" [class.disabled]="!actionsState.canTransfer">{{ t('transfer') }}</button>
                       } @else {
                         <button (click)="batchAction('list')" [class.disabled]="!actionsState.canList">{{ t('list') }}</button>
@@ -158,20 +145,40 @@
             }
           </div>
 
-          <div class="market-body" [class.top]="marketType === 'listings'">
+          <!-- every section gets the for-sale layout: filters as a bar on top, hideable -->
+          <div class="market-body top">
 
-          <!-- Small screens only (CSS-hidden above 900px), where the rail stacks
-               above the grid and starts collapsed. -->
-          <button
-            type="button"
-            class="mobile-filters-toggle"
-            (click)="mobileFiltersOpen = !mobileFiltersOpen">
-            {{ mobileFiltersOpen ? t('marketHideFilters') : t('marketShowFilters') }}
-          </button>
+          <!-- one bar: the toggle leads, the trait chips follow on the same line -->
+          <div class="filter-box" [class.closed]="!mobileFiltersOpen">
+            <button
+              type="button"
+              class="mobile-filters-toggle"
+              [attr.aria-expanded]="mobileFiltersOpen"
+              (click)="toggleFilters()">
+              <span class="chev" aria-hidden="true"></span>
+              {{ mobileFiltersOpen ? t('marketHideFilters') : t('marketShowFilters') }}
+            </button>
 
-          <aside class="filter-wrapper" [class.mobile-hidden]="!mobileFiltersOpen">
-            <app-market-filters [slug]="$safeNavigationMigration((activeCollection$ | async)?.slug)" [top]="marketType === 'listings'" />
-          </aside>
+            <aside class="filter-wrapper" [class.mobile-hidden]="!mobileFiltersOpen">
+              <app-market-filters [slug]="$safeNavigationMigration((activeCollection$ | async)?.slug)" [top]="true" />
+            </aside>
+
+            @if (marketType !== 'all') {
+              <div class="sort-wrapper bar-sort">
+                <span class="label">{{ t('sort') }}</span>
+                <ng-select
+                  class="sort"
+                  [(ngModel)]="activeSortModel"
+                  [items]="sorts"
+                  (change)="setSort($event)"
+                  [searchable]="false"
+                  [clearable]="false">
+                  <ng-template ng-label-tmp let-item="item">{{ sortLabel(item.value) }}</ng-template>
+                  <ng-template ng-option-tmp let-item="item">{{ sortLabel(item.value) }}</ng-template>
+                </ng-select>
+              </div>
+            }
+          </div>
 
           <div class="results-area">
 

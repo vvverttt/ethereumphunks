@@ -40,8 +40,8 @@
 <app-notifications />
 <app-cart />
 
-<!-- The live ERC-721 auction, popping up in the bottom-right corner on every page but the auction itself. -->
-<app-auction-box />
+<!-- The bottom-right live-auction box (<app-auction-box />) is off for now (2026-12-16); the
+     component stays in components/auction-box. The menu card and home page still show the auction. -->
 
 <app-connect-dialog
   [open]="web3Svc.connectDialogOpen()"

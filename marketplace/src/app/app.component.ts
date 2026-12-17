@@ -1,4 +1,3 @@
-import { AuctionBoxComponent } from '@/components/auction-box/auction-box.component';
 import { Component, Inject, OnInit, signal, DOCUMENT, ChangeDetectionStrategy } from '@angular/core';
 
 import { NavigationEnd, NavigationStart, Router, RouterModule, Scroll } from '@angular/router';
@@ -42,8 +41,7 @@ import { environment } from 'src/environments/environment';
     NotificationsComponent,
     CartComponent,
     ModalComponent,
-    ConnectDialogComponent,
-    AuctionBoxComponent
+    ConnectDialogComponent
 ],
   selector: 'app-root',
   templateUrl: './app.component.html',

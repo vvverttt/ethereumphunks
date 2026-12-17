@@ -1246,6 +1246,22 @@ export class Web3Service {
   async qpOfferForSale(market: string, collection: string, tokenId: number | string, valueEth: number): Promise<string | undefined> {
     return this._writeMarketContractAt(market, 'offerPhunkForSale', [collection, BigInt(tokenId), parseEther(valueEth.toString())], undefined, QuantumPhunksMarketABI as any);
   }
+  /** Bulk list in one tx (V5 `batchOfferPhunkForSale`, max 100). Reverts as a whole if any item isn't the caller's. */
+  async qpBatchOffer(market: string, collections: string[], tokenIds: (number | string)[], pricesEth: (number | string)[]): Promise<string | undefined> {
+    return this._writeMarketContractAt(
+      market,
+      'batchOfferPhunkForSale',
+      [collections.map((c) => c as `0x${string}`), tokenIds.map((id) => BigInt(id)), pricesEth.map((p) => parseEther(String(p)))],
+      undefined,
+      QuantumPhunksMarketABI as any,
+    );
+  }
+  /** True once the proxy runs V5 (bulk list). */
+  async qpSupportsBatchOffer(market: string): Promise<boolean> {
+    try {
+      return await this.l1DedicatedClient.readContract({ address: market as `0x${string}`, abi: QuantumPhunksMarketABI as any, functionName: 'supportsBatchOffer' }) as boolean;
+    } catch { return false; }
+  }
   async qpNoLongerForSale(market: string, collection: string, tokenId: number | string): Promise<string | undefined> {
     return this._writeMarketContractAt(market, 'phunkNoLongerForSale', [collection, BigInt(tokenId)], undefined, QuantumPhunksMarketABI as any);
   }

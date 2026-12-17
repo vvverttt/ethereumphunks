@@ -32,7 +32,7 @@
 }
 
 .header-wrapper {
-  margin-bottom: 4rem;
+  margin-bottom: 1.6rem;
 
   > a {
     background: none;
@@ -365,13 +365,109 @@
 // Listings: filters as a bar across the top, the packs get the full width.
 .market-body.top {
   flex-direction: column;
-  gap: 1.6rem;
+  gap: 2rem;
 
   .filter-wrapper { width: 100%; }
 }
 
-// Toggle is desktop-hidden; the rail is always open there.
+// No sort/select/cart buttons on this section: drop the empty toolbar's gap.
+.toolbar-wrapper:not(:has(button, ng-select)) {
+  margin-bottom: 0;
+}
+
+// The filter bar: a slim row, no box. The toggle leads, outlined trait chips
+// wrap after it, a hairline divider separates it from the grid.
+.filter-box {
+  display: flex;
+  align-items: flex-start;
+  gap: .6rem;
+  padding-bottom: 1.4rem;
+  border-bottom: .1rem solid rgba(var(--text-color), .12);
+
+  .filter-wrapper {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+}
+
 .mobile-filters-toggle {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: .7rem;
+  height: 3rem;
+  padding: 0 1.1rem;
+
+  font-family: var(--secondary-font-stack);
+  font-size: 1rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+
+  background: transparent;
+  color: rgba(var(--text-color), .7);
+  border: .1rem solid rgba(var(--text-color), .2);
+  transition: color .15s ease, border-color .15s ease;
+
+  &:hover {
+    color: rgba(var(--text-color), 1);
+    border-color: rgba(var(--highlight), 1);
+  }
+
+  .chev {
+    width: 0;
+    height: 0;
+    border-left: .4rem solid transparent;
+    border-right: .4rem solid transparent;
+    border-top: .45rem solid currentColor;
+    transition: transform .15s ease;
+  }
+}
+
+.filter-box.closed .mobile-filters-toggle .chev { transform: rotate(-90deg); }
+
+// Sort sits at the right end of the filter row, slim like the chips.
+.sort-wrapper.bar-sort {
+  flex-shrink: 0;
+  margin-left: auto;
+  gap: .6rem;
+
+  .label {
+    padding: 0;
+    font-family: var(--secondary-font-stack);
+    font-size: 1rem;
+    font-weight: normal;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: rgba(var(--text-color), .55);
+  }
+
+  ::ng-deep ng-select.sort {
+    min-width: 15rem;
+
+    .ng-select-container {
+      min-height: 3rem;
+      height: 3rem;
+      font-size: 1.2rem;
+      font-weight: 600;
+      border: .1rem solid rgba(var(--text-color), .2);
+      transition: border-color .15s ease;
+
+      &:hover { border-color: rgba(var(--highlight), 1); }
+    }
+
+    &.ng-select-opened .ng-select-container { border-color: rgba(var(--highlight), 1); }
+
+    .ng-dropdown-panel {
+      font-size: 1.2rem;
+      border: .1rem solid rgba(var(--highlight), .6);
+    }
+  }
+}
+
+.filter-wrapper.mobile-hidden {
   display: none;
 }
 
@@ -383,24 +479,16 @@
     flex-direction: column;
   }
 
-  .mobile-filters-toggle {
-    display: block;
-    width: 100%;
-    margin-bottom: 1rem;
-    padding: 1.2rem;
-
-    font-family: var(--secondary-font-stack);
-    font-size: 1.3rem;
-    text-transform: uppercase;
-    cursor: pointer;
-
-    background-color: rgba(var(--highlight), 1);
-    color: rgba(var(--background), 1);
-    border: none;
+  // phones: toggle full width on top, chips below it
+  .filter-box {
+    flex-direction: column;
+    align-items: stretch;
+    &.closed { align-self: stretch; }
   }
 
-  .filter-wrapper.mobile-hidden {
-    display: none;
+  .mobile-filters-toggle {
+    justify-content: center;
+    width: 100%;
   }
 
   .filter-wrapper {

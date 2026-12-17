@@ -50,8 +50,8 @@
             <span>#</span>
             <span>{{ t('homeCollection') }}</span>
             <span class="num">{{ t('homeFloor') }}</span>
-            <span class="num">{{ period().toUpperCase() }} {{ t('homeTotalVolume') }}</span>
-            <span class="num opt">{{ t('homeHolders') }}</span>
+            <span class="num">@if (period() !== 'all') {{{ period().toUpperCase() }} }{{ t('homeTotalVolume') }}</span>
+            <span class="num opt">{{ t('homeSupply') }}</span>
           </div>
           @for (r of rows(); track r.c.slug; let i = $index) {
             <a class="tr" role="row" [routerLink]="['/', r.c.slug]" [style.--tile]="tile(r.c.slug)">
@@ -76,7 +76,7 @@
                 } @else { <b class="dim">—</b> }
               </span>
               <span class="num opt">
-                @if (r.holders != null) { <b>{{ r.holders | number }}</b> } @else { <b class="dim">—</b> }
+                @if (r.supply != null) { <b>{{ r.supply | number }}</b> } @else { <b class="dim">—</b> }
               </span>
             </a>
           }
@@ -96,7 +96,7 @@
               </span>
               <span class="card-stats">
                 <span><small>{{ t('homeFloor') }}</small>@if (r.floor != null) { <i class="eth" aria-label="ETH"></i>{{ eth(r.floor) }} } @else { — }</span>
-                <span><small>{{ period().toUpperCase() }} {{ t('homeTotalVolume') }}</small>@if (r.volume) { <i class="eth" aria-label="ETH"></i>{{ eth(r.volume) }} } @else { — }</span>
+                <span><small>@if (period() !== 'all') {{{ period().toUpperCase() }} }{{ t('homeTotalVolume') }}</small>@if (r.volume) { <i class="eth" aria-label="ETH"></i>{{ eth(r.volume) }} } @else { — }</span>
               </span>
             </a>
           }

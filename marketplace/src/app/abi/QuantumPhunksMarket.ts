@@ -1,4 +1,4 @@
-// QuantumPhunksMarketMultiV4 ABI (live impl 0x66aaa54B…F9f2 since 2026-12-01).
+// QuantumPhunksMarketMultiV5 ABI (impl 0xc0AA558e…37bB, live since 2026-12-17): adds batchOfferPhunkForSale / batchPhunkNoLongerForSale / supportsBatchOffer.
 export const QuantumPhunksMarketABI = [
   {
     "inputs": [
@@ -751,6 +751,19 @@ export const QuantumPhunksMarketABI = [
   },
   {
     "inputs": [],
+    "name": "MAX_BATCH",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "UPGRADE_INTERFACE_VERSION",
     "outputs": [
       {
@@ -934,6 +947,47 @@ export const QuantumPhunksMarketABI = [
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address[]",
+        "name": "cs",
+        "type": "address[]"
+      },
+      {
+        "internalType": "uint256[]",
+        "name": "ids",
+        "type": "uint256[]"
+      },
+      {
+        "internalType": "uint256[]",
+        "name": "minWeis",
+        "type": "uint256[]"
+      }
+    ],
+    "name": "batchOfferPhunkForSale",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address[]",
+        "name": "cs",
+        "type": "address[]"
+      },
+      {
+        "internalType": "uint256[]",
+        "name": "ids",
+        "type": "uint256[]"
+      }
+    ],
+    "name": "batchPhunkNoLongerForSale",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -1567,6 +1621,19 @@ export const QuantumPhunksMarketABI = [
   {
     "inputs": [],
     "name": "supportsBatchBuy",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "pure",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "supportsBatchOffer",
     "outputs": [
       {
         "internalType": "bool",

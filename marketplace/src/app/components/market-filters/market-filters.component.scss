@@ -183,13 +183,24 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .8rem;
-  padding: 1.2rem 1.2rem;
-  border-right: none;
-  border-bottom: .1rem solid rgba(var(--highlight), .25);
+  gap: .6rem;
+  // the market page's .filter-box lays out the row; here just the chips
+  padding: 0;
+  background: none;
+  border: none;
 
+  // the toggle already says Filters: keep only Clear, as the last chip
   .filters-head {
-    padding: 0 .6rem 0 0;
+    order: 99;
+    padding: 0;
+
+    .title { display: none; }
+    .clear-filters {
+      height: 3rem;
+      padding: 0 1rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
   }
 
   .filter-group {
@@ -198,15 +209,22 @@
 
     .group-header {
       width: auto;
-      padding: .7rem 1rem;
-      gap: .6rem;
-      font-size: 1.3rem;
-      background-color: rgba(var(--highlight), .08);
-      border: .1rem solid rgba(var(--highlight), .25);
-      &:hover { border-color: rgba(var(--highlight), .7); }
+      height: 3rem;
+      padding: 0 1rem;
+      gap: .5rem;
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: rgba(var(--text-color), .85);
+      background: transparent;
+      border: .1rem solid rgba(var(--text-color), .2);
+      transition: border-color .15s ease, color .15s ease;
+
+      .group-count { font-size: 1.05rem; color: rgba(var(--text-color), .4); }
+      &:hover { color: rgba(var(--text-color), 1); border-color: rgba(var(--highlight), 1); }
+      &.has-selection { border-color: rgba(var(--highlight), 1); }
     }
 
-    &.open .group-header { border-color: rgba(var(--highlight), 1); }
+    &.open .group-header { border-color: rgba(var(--highlight), 1); color: rgba(var(--text-color), 1); }
 
     .group-panel {
       position: absolute;

@@ -178,10 +178,16 @@ export class MarketComponent {
   );
 
   ceil = Math.ceil;
-  /** Only consulted below 900px; above that the rail is always shown by CSS.
-   *  Defaults open to match desktop — the rail is capped at 50vh and scrolls
-   *  there, so it no longer buries the grid. The toggle just lets it be hidden. */
-  mobileFiltersOpen = true;
+  /** The filter bar's show/hide toggle, on every section and screen size.
+   *  Defaults open; the choice is remembered across visits. */
+  mobileFiltersOpen = (() => {
+    try { return localStorage.getItem('marketFiltersHidden') !== '1'; } catch { return true; }
+  })();
+
+  toggleFilters() {
+    this.mobileFiltersOpen = !this.mobileFiltersOpen;
+    try { localStorage.setItem('marketFiltersHidden', this.mobileFiltersOpen ? '0' : '1'); } catch {}
+  }
 
   objectKeys = Object.keys;
   readonly isPhunkismFilter = isPhunkismFilter;
@@ -367,6 +373,23 @@ export class MarketComponent {
   async listSelected(): Promise<void> {
     this.isListingBulk = true;
     this.store.dispatch(appStateActions.setSlideoutActive({ slideoutActive: true }));
+
+    // ERC-721 collections: no escrow; the market lists straight from the wallet (approval-based).
+    const first = Object.values(this.selected)[0];
+    if (first?.slug && ERC721C_CONTRACT_SETS[first.slug]) {
+      const mine = Object.values(this.selected).filter((p) => p.tokenId != null);
+      this.deselected = [];
+      const formArray = this.fb.array(mine.map((phunk: Phunk) => this.fb.group({
+        phunkId: [phunk.tokenId],
+        hashId: [phunk.hashId],
+        sha: [phunk.sha],
+        listing: [phunk.listing],
+        listPrice: [''],
+      }))) as FormArray;
+      this.bulkActionsForm.setControl('listingPhunks', formArray);
+      this.selectedPhunksFormArray = this.bulkActionsForm.get('listingPhunks') as FormArray;
+      return;
+    }
 
     const { inEscrow, notInEscrow } = await this.checkSelected();
     this.deselected = notInEscrow;
@@ -603,6 +626,27 @@ export class MarketComponent {
 
     try {
       const selectedPhunks = Object.values(this.selected);
+      const set = selectedPhunks[0]?.slug ? ERC721C_CONTRACT_SETS[selectedPhunks[0].slug!] : undefined;
+      if (set) {
+        // ERC-721: one V5 batchOfferPhunkForSale tx (after the one-time collection approval).
+        if (!(await this.web3Svc.qpSupportsBatchOffer(set.marketplace))) throw new Error(this.t('txFailed'));
+        const items = newListings.filter((p: any) => p.phunkId != null).slice(0, 100);
+        await this.web3Svc.qpEnsureApproval(set.nft, set.marketplace);
+        const hash = await this.web3Svc.qpBatchOffer(
+          set.marketplace,
+          items.map(() => set.nft),
+          items.map((p: any) => Math.abs(Number(p.phunkId))),
+          items.map((p: any) => p.listPrice),
+        );
+        if (!hash) throw new Error(this.t('txFailed'));
+        notification = { ...notification, type: 'pending', hash };
+        this.store.dispatch(upsertNotification({ notification }));
+        const receipt = await this.web3Svc.pollReceipt(hash);
+        notification = { ...notification, type: 'complete', hash: receipt.transactionHash };
+        this.store.dispatch(upsertNotification({ notification }));
+        this.clearSelectedAndClose();
+        return;
+      }
       const targetMarket = selectedPhunks.length > 0
         ? this.web3Svc.resolveMarketAddress({ owner: selectedPhunks[0].owner })
         : undefined;
@@ -837,7 +881,10 @@ export class MarketComponent {
 
     Object.values(this.selected).forEach((phunk: Phunk) => {
       // console.log({phunk});
-      if (phunk.isEscrowed) {
+      if (phunk.slug && ERC721C_CONTRACT_SETS[phunk.slug]) {
+        this.actionsState.canTransfer = true;
+        this.actionsState.canList = true;
+      } else if (phunk.isEscrowed) {
         this.actionsState.canWithdraw = true;
         this.actionsState.canList = true;
       } else {

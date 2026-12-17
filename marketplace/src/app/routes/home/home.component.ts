@@ -40,7 +40,7 @@ interface Row {
   floor: number | null;
   volume: number;
   sales: number;
-  holders: number | null;
+  supply: number | null;
 }
 
 type Period = '24h' | '7d' | '30d' | 'all';
@@ -62,7 +62,7 @@ const EN: Record<string, string> = {
   homeFloor: 'Floor',
   homeVolume: 'Volume',
   homeTotalVolume: 'Volume',
-  homeHolders: 'Holders',
+  homeSupply: 'Supply',
   homeSales: 'sales',
   homeSale: 'sale',
   homeLive: 'Live',
@@ -90,7 +90,7 @@ const EN: Record<string, string> = {
 
 /**
  * The home page: every collection at a glance. A strip of featured collections, the collections
- * table (floor, total volume, holders) beside a live market feed,
+ * table (floor, total volume, supply) beside a live market feed,
  * the open auction, and the newest sales. Reads only small joined rows from Supabase, once per
  * visit, plus one refresh of the feed a minute while the tab is visible.
  */
@@ -141,8 +141,6 @@ export class HomeComponent implements OnInit, OnDestroy {
   private auctionBids = signal<MarketEvent[]>([]);
   private marketFeed = signal<MarketEvent[]>([]);
   private marketSales = signal<MarketEvent[]>([]);
-  /** unique holders per collection (escrowed and auctioned pieces count for their owner) */
-  private holders = signal<Record<string, number>>({});
   feed = computed(() => this.newestFirst([...this.marketFeed(), ...this.auctionWins(), ...this.auctionBids()], 40));
   recentSales = computed(() => this.newestFirst([...this.marketSales(), ...this.auctionWins()], 24));
   auction = signal<{ sha: string | null; slug: string | null; tokenId: number; name: string; top: string; bids: number; end: number } | null>(null);
@@ -180,7 +178,7 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   /** the table: one row per collection, biggest all-time volume first, then in numbering order */
   rows = computed<Row[]>(() => {
-    const floors = this.floors(), stats = this.allTime(), holders = this.holders(), wins = this.auctionTotals();
+    const floors = this.floors(), stats = this.allTime(), wins = this.auctionTotals();
     const p = this.period();
     const since = p === 'all' ? 0 : Date.now() - PERIOD_MS[p];
     const recent = p === 'all' ? [] : [...this.monthSales(), ...this.auctionSold()].filter((s) => s.at >= since);
@@ -190,11 +188,11 @@ export class HomeComponent implements OnInit, OnDestroy {
         if (p !== 'all') {
           const mine = recent.filter((s) => s.slug === c.slug);
           return { c, floor: floors[c.slug] ?? null, volume: mine.reduce((v, s) => v + s.value, 0),
-            sales: mine.length, holders: holders[c.slug] ?? null };
+            sales: mine.length, supply: c.supply ?? null };
         }
         return { c, floor: floors[c.slug] ?? null,
           volume: (stats[c.slug]?.volume ?? 0) + (wins[c.slug]?.volume ?? 0),
-          sales: (stats[c.slug]?.n ?? 0) + (wins[c.slug]?.n ?? 0), holders: holders[c.slug] ?? null };
+          sales: (stats[c.slug]?.n ?? 0) + (wins[c.slug]?.n ?? 0), supply: c.supply ?? null };
       })
       .sort((a, b) => b.volume - a.volume || order.get(a.c.slug)! - order.get(b.c.slug)!);
   });
@@ -228,7 +226,6 @@ export class HomeComponent implements OnInit, OnDestroy {
     // independent reads: one failing (or slow) never holds up the rest
     void this.dataSvc.fetchFloorStats().then((f) => this.floors.set(f.floors)).catch(() => {});
     void this.dataSvc.fetchSalesStats().then((s) => this.allTime.set(s)).catch(() => {});
-    void this.dataSvc.fetchHolders([...this.hidden()]).then((h) => this.holders.set(h)).catch(() => {});
     void this.readEvents(SALE_TYPES, null, 24).then((s) => this.marketSales.set(s)).catch(() => {});
     void this.refreshFeed();
     this.schedulePoll();

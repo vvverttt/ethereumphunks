@@ -1,47 +1,57 @@
 // Tribute to Piv's Punkism gallery (punkism.art): centred pink wordmark, small chip row for the
-// orderings, then a borderless gallery where some pieces take a double cell. Colours come from the
-// collection theme: the wordmark and active chip use the accent (--pink).
+// orderings, then a calm gallery of small framed tiles where some pieces take a double cell.
+// Colours come from the collection theme: the wordmark and active chip use the accent (--pink).
 
 :host {
   display: block;
   width: 100%;
+  max-width: 128rem;
+  margin: 0 auto;
+  padding: 1rem 0 4rem;
 }
 
 .phunkism-head {
   text-align: center;
-  margin-bottom: 3rem;
+  margin: 1.6rem auto 3.2rem;
+  max-width: 60rem;
 
   .wordmark {
     margin: 0;
     font-family: var(--secondary-font-stack);
-    font-size: clamp(2.8rem, 4.2vw, 3.8rem);
+    font-size: clamp(2.4rem, 3.4vw, 3.2rem);
     line-height: 1;
     font-weight: normal;
+    letter-spacing: .04em;
     color: rgba(var(--pink), 1);
   }
 
   .tribute {
-    margin: 1.2rem auto 0;
-    max-width: 64rem;
-    font-size: 1.4rem;
-    opacity: .85;
+    margin: 1.4rem auto 0;
+    font-size: 1.3rem;
+    line-height: 1.6;
+    color: rgba(var(--text-color), .65);
+
+    ::ng-deep strong { color: rgba(var(--text-color), .95); }
   }
 
+  // one segmented control instead of three loose chips
   .orders {
     display: inline-flex;
-    gap: .4rem;
-    margin-top: 1.8rem;
+    margin-top: 2rem;
+    border: .1rem solid rgba(var(--text-color), .18);
 
     button {
-      padding: .3rem .8rem;
+      padding: .5rem 1.2rem;
       font-family: var(--primary-font-stack);
-      font-size: 1.3rem;
-      font-weight: 700;
-      color: rgba(var(--text-color), .75);
-      background: rgba(var(--text-color), .1);
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: rgba(var(--text-color), .6);
+      background: transparent;
       border: 0;
       cursor: pointer;
+      transition: color .15s ease, background-color .15s ease;
 
+      & + button { border-left: .1rem solid rgba(var(--text-color), .18); }
       &:hover { color: rgba(var(--text-color), 1); }
       &.active {
         color: #fff;
@@ -51,14 +61,17 @@
   }
 }
 
+// small tiles, as many columns as fit; big pieces still take a 2x2 cell
 .gallery {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
   grid-auto-flow: dense;
-  gap: 1.4rem;
+  gap: 1.6rem;
 
-  @media (max-width: 1000px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @media (max-width: 600px) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+  @media (max-width: 600px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .8rem;
+  }
 }
 
 .piece {
@@ -68,10 +81,18 @@
   overflow: hidden;
   // the collection's tile colour behind the art, as on the market grid
   background-color: rgba(var(--phunk-bg), 1);
+  outline: .1rem solid rgba(var(--text-color), .08);
+  transition: transform .15s ease, outline-color .15s ease;
 
   &.big {
     grid-column: span 2;
     grid-row: span 2;
+  }
+
+  &:hover,
+  &:focus-visible {
+    transform: translateY(-.2rem);
+    outline-color: rgba(var(--pink), 1);
   }
 
   app-phunk-image {
@@ -82,13 +103,14 @@
 
   .num {
     position: absolute;
-    left: .6rem;
-    bottom: .6rem;
-    padding: .2rem .6rem;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: .4rem .6rem;
     font-family: var(--secondary-font-stack);
-    font-size: 1.2rem;
+    font-size: 1.1rem;
     color: #fff;
-    background: rgba(0, 0, 0, .7);
+    background: linear-gradient(transparent, rgba(0, 0, 0, .65));
     opacity: 0;
     transition: opacity .15s ease;
   }
