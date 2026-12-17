@@ -988,22 +988,10 @@ export class Web3Service {
   async batchOfferPhunkForSale(hashIds: string[], listPrices: number[], contractAddress: string = marketAddress): Promise<string | undefined> {
     const weiValues = listPrices.map((price) => this.ethToWei(price));
 
-    // Old market's batchOfferPhunkForSale has extra revSharePercentage param
-    if (this.isOldMarketAddress(contractAddress)) {
-      const oldBatchAbi = [{
-        inputs: [
-          { name: 'phunkIds', type: 'bytes32[]' },
-          { name: 'minSalePricesInWei', type: 'uint256[]' },
-          { name: 'revSharePercentage', type: 'uint256' },
-        ],
-        name: 'batchOfferPhunkForSale',
-        outputs: [],
-        stateMutability: 'nonpayable',
-        type: 'function',
-      }] as const;
-      return this._writeMarketContractAt(contractAddress, 'batchOfferPhunkForSale', [hashIds, weiValues, 0], undefined, oldBatchAbi);
-    }
-
+    // Same 2-argument call on every market, the OG one (0xd341…) included. Its bytecode has
+    // batchOfferPhunkForSale(bytes32[],uint256[]) (0x0663d765) and NO 3-argument revShare
+    // variant (0x7234988a): that call fell through to the deposit fallback and reverted with
+    // "Invalid ethscription length", so bulk listing on the OG market never worked.
     return this._writeMarketContractAt(contractAddress, 'batchOfferPhunkForSale', [hashIds, weiValues]);
   }
 
