@@ -1,0 +1,30 @@
+{
+  "chainId": 1,
+  "steps": {
+    "market": {
+      "address": "0xc0AA558e2341BF34B94866F00bD85550699937bB",
+      "tx": "0x64ea60817d26fca2507d3d9dd8ac2e01fde6fdc4bb350ee6b91da7b5f8db134a",
+      "gasUsed": "3932544",
+      "block": 26648898,
+      "size": 17825,
+      "locked": true,
+      "upgradeCall": {
+        "to": "0xe977EaD9f08cC450FBb54B8f80D2E92b27714b44",
+        "fn": "upgradeToAndCall",
+        "args": [
+          "0xc0AA558e2341BF34B94866F00bD85550699937bB",
+          "0x"
+        ],
+        "data": "0x4f1ef286000000000000000000000000c0aa558e2341bf34b94866f00bd85550699937bb00000000000000000000000000000000000000000000000000000000000000400000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "simulatedFromQP": true,
+      "proxyAsV5": {
+        "owner": "0x19d57A31b982d3d75c16358795A4D19c803e4A72",
+        "batch": true,
+        "paused": false,
+        "v67": true
+      }
+    }
+  },
+  "checkedAt": "2026-12-17T08:35:28.869Z"
+}
