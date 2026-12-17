@@ -581,11 +581,16 @@ export class EthscriptionsService {
         continue;
       }
       try {
-        const decoded = decodeEventLog({
+        let decoded = decodeEventLog({
           abi: marketAbiL1,
           data: log.data,
           topics: log.topics,
         });
+        // The OG market (0xd341…, contractVersion 4 / MarketV2_2) emits only these per-seller
+        // variants for listing and delisting. Their args are a superset of the originals
+        // (extra `seller`), so they take the same path. Our V3_6 market never emits them.
+        if (decoded.eventName === 'PhunkOfferedByOwner') decoded = { ...decoded, eventName: 'PhunkOffered' } as any;
+        else if (decoded.eventName === 'PhunkNoLongerForSaleByOwner') decoded = { ...decoded, eventName: 'PhunkNoLongerForSale' } as any;
         decodedLogs.push({ decoded, log });
         if (decoded.eventName === 'PhunkBought' || decoded.eventName === 'BidAccepted' || decoded.eventName === 'BidConfirmed') {
           const hashId = (decoded.args as any).phunkId;
