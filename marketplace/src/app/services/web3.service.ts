@@ -63,6 +63,10 @@ const AUCTION_HOUSE_ADD_ABI = [
   { type: 'function', name: 'deposit', stateMutability: 'nonpayable', inputs: [{ name: 'ids', type: 'uint256[]' }], outputs: [] },
   { type: 'function', name: 'queue', stateMutability: 'nonpayable', inputs: [{ name: 'collection', type: 'address' }, { name: 'ids', type: 'uint256[]' }, { name: 'durations', type: 'uint32[]' }], outputs: [] },
 ] as const;
+/** OG market (0xd341…, MarketV2_2) purchase entry point: names each seller. Verified in its bytecode (0x67b3cba7). */
+const OG_MARKET_BUY_ABI = [
+  { type: 'function', name: 'batchBuyPhunksFromOwners', stateMutability: 'payable', inputs: [{ name: 'sellers', type: 'address[]' }, { name: 'phunkIds', type: 'bytes32[]' }, { name: 'minSalePricesInWei', type: 'uint256[]' }], outputs: [] },
+] as const;
 const oldMarketAddresses: string[] = (environment as any).oldMarketAddresses || [];
 const oldMarketAddressSet = new Set(oldMarketAddresses.map((a) => a.toLowerCase()));
 const ogSlugs: string[] = (environment as any).ogSlugs || [];
@@ -1335,6 +1339,19 @@ export class Web3Service {
     }
     // ~40k gas per item; 300 keeps a sweep well under the 16.7M per-tx gas cap.
     if (hashIds.length > 300) throw new Error('Too many items in one sweep (max 300)');
+
+    // OG market (contractVersion 4, MarketV2_2): the old batchBuyPhunk now reverts with
+    // LegacyPurchasesDisabled(); purchases go through batchBuyPhunksFromOwners, which names
+    // each seller (the listedBy we just verified above).
+    if (this.isOldMarketAddress(contractAddress)) {
+      return this._writeMarketContractAt(
+        contractAddress,
+        'batchBuyPhunksFromOwners',
+        [sellers, hashIds, minSalePricesInWei],
+        total as any,
+        OG_MARKET_BUY_ABI as any
+      );
+    }
 
     // V3_6+: name the seller we just verified, so a listing swapped in front of this tx
     // (fake-deposit front-run) reverts instead of paying the wrong address.
