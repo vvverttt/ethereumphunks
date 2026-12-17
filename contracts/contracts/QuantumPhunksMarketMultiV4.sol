@@ -64,6 +64,7 @@ contract QuantumPhunksMarketMultiV4 is QuantumPhunksMarketMultiV3 {
     /// @notice Turn on transfer-count binding for a collection whose NFT exposes
     ///         transferCount(tokenId). Listings made before this keep the nonce binding only.
     function setTransferCountEnabled(address c, bool enabled) external onlyOwner {
+        // slither-disable-next-line unused-return -- only one value of the tuple is needed / probe call
         if (enabled) ITransferCount(c).transferCount(0);   // reverts if the NFT lacks it
         transferCountEnabled[c] = enabled;
         emit TransferCountEnabledSet(c, enabled);
@@ -136,7 +137,7 @@ contract QuantumPhunksMarketMultiV4 is QuantumPhunksMarketMultiV3 {
     /// @notice Sweep (same contract as V2): items that can't be bought cleanly are SKIPPED. V4
     ///         also skips stale listings and sellers who haven't approved the market, which used
     ///         to revert the whole sweep inside transferFrom.
-    // slither-disable-next-line reentrancy-no-eth,reentrancy-benign
+    // slither-disable-next-line reentrancy-no-eth,reentrancy-benign,cyclomatic-complexity
     function buyPhunkBatch(
         address[] calldata cs,
         uint256[] calldata ids,
@@ -195,21 +196,25 @@ contract QuantumPhunksMarketMultiV4 is QuantumPhunksMarketMultiV3 {
 
     function _bind(address c, uint256 id) internal {
         _offerNonce[c][id] = sellerNonce[msg.sender];
+        // slither-disable-next-line calls-loop -- one call per item of a batch the caller sent; only allow-listed collections, caller pays
         _offerEpoch[c][id] = transferCountEnabled[c] ? ITransferCount(c).transferCount(id) + 1 : 0;
     }
 
     function _bindingLive(address c, uint256 id, address seller) internal view returns (bool) {
         if (_offerNonce[c][id] != sellerNonce[seller]) return false;
         uint256 epoch = _offerEpoch[c][id];
+        // slither-disable-next-line calls-loop -- one call per item of a batch the caller sent; only allow-listed collections, caller pays
         if (epoch != 0 && ITransferCount(c).transferCount(id) + 1 != epoch) return false;
         return true;
     }
 
     function _offerLive(address c, uint256 id, Offer memory o) internal view returns (bool) {
+        // slither-disable-next-line calls-loop -- one call per item of a batch the caller sent; only allow-listed collections, caller pays
         return o.isForSale && o.seller == ICollection(c).ownerOf(id) && _bindingLive(c, id, o.seller);
     }
 
     function _marketApproved(address c, address seller, uint256 id) internal view returns (bool) {
+        // slither-disable-next-line calls-loop -- one call per item of a batch the caller sent; only allow-listed collections, caller pays
         return IERC721Approvals(c).isApprovedForAll(seller, address(this))
             || IERC721Approvals(c).getApproved(id) == address(this);
     }

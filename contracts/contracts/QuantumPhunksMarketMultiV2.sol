@@ -117,11 +117,13 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
 
     function _awardPoints(address to) internal {
         if (pointsAddress != address(0) && pointsPerBuy != 0) {
+            // slither-disable-next-line calls-loop -- one call per item of a batch the caller sent; only allow-listed collections, caller pays
             try IPoints(pointsAddress).addPoints(to, pointsPerBuy) {} catch {}
         }
     }
     /// @dev royalty -> receiver's pull balance, remainder -> seller's.
     /// @dev virtual so V3 can apply the low-price fee.
+    // slither-disable-next-line dead-code -- V2's own settlement; V3+ override it
     function _settle(address collection, uint256 tokenId, address seller, uint256 price) internal virtual {
         (address recv, uint256 royalty) = ICollection(collection).royaltyInfo(tokenId, price);
         if (royalty > price) royalty = price;
@@ -180,7 +182,7 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
     ///         Reverts only if the arrays are malformed, the market is paused, or NOTHING was bought.
     // buyer own-bid refunds + change go to pull balances; no ETH is pushed. nonReentrant + effects-before
     // the only external calls (trusted ERC-721 ownerOf/transferFrom, callback-free).
-    // slither-disable-next-line reentrancy-no-eth,reentrancy-benign
+    // slither-disable-next-line reentrancy-no-eth,reentrancy-benign,cyclomatic-complexity
     function buyPhunkBatch(
         address[] calldata cs,
         uint256[] calldata ids,
@@ -281,6 +283,7 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
         uint256 amount = pendingWithdrawals[msg.sender];
         if (amount == 0) revert NothingToWithdraw();
         pendingWithdrawals[msg.sender] = 0;
+        // slither-disable-next-line low-level-calls -- pull-payment ETH send: balance zeroed first, nonReentrant
         (bool ok, ) = payable(msg.sender).call{value: amount}("");
         if (!ok) revert TransferFailed();
     }
@@ -306,6 +309,7 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
         for (uint256 i; i < ids.length; ++i) _acceptCollectionBidOne(c, ids[i], bidder, pricePerItem);
     }
     function _acceptCollectionBidOne(address c, uint256 id, address bidder, uint256 pricePerItem) internal {
+        // slither-disable-next-line calls-loop -- one call per item of a batch the caller sent; only allow-listed collections, caller pays
         if (ICollection(c).ownerOf(id) != msg.sender) revert NotTokenOwner();
         if (bidder == msg.sender) revert CannotBuyOwn();
         uint256 qty = collectionBids[c][bidder][pricePerItem];
@@ -313,7 +317,7 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
         collectionBids[c][bidder][pricePerItem] = qty - 1;
         delete offers[c][id];
         _settle(c, id, msg.sender, pricePerItem);
-        // slither-disable-next-line arbitrary-send-erc20
+        // slither-disable-next-line arbitrary-send-erc20,calls-loop
         ICollection(c).transferFrom(msg.sender, bidder, id);
         _awardPoints(bidder);
         emit CollectionBidAccepted(c, id, pricePerItem, msg.sender, bidder);
@@ -346,8 +350,10 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
     }
     function _acceptTraitBidOne(address c, uint256 id, address bidder, string calldata t, string calldata v, uint256 pricePerItem) internal {
         if (!traitBidsEnabled) revert TraitBidsDisabled();
+        // slither-disable-next-line calls-loop -- one call per item of a batch the caller sent; only allow-listed collections, caller pays
         if (ICollection(c).ownerOf(id) != msg.sender) revert NotTokenOwner();
         if (bidder == msg.sender) revert CannotBuyOwn();
+        // slither-disable-next-line calls-loop -- one call per item of a batch the caller sent; only allow-listed collections, caller pays
         if (!ICollection(c).hasTrait(id, t, v)) revert TraitMismatch();
         bytes32 k = _traitKey(t, v);
         uint256 qty = traitBids[c][bidder][k][pricePerItem];
@@ -355,7 +361,7 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
         traitBids[c][bidder][k][pricePerItem] = qty - 1;
         delete offers[c][id];
         _settle(c, id, msg.sender, pricePerItem);
-        // slither-disable-next-line arbitrary-send-erc20
+        // slither-disable-next-line arbitrary-send-erc20,calls-loop
         ICollection(c).transferFrom(msg.sender, bidder, id);
         _awardPoints(bidder);
         emit TraitBidAccepted(c, id, t, v, pricePerItem, msg.sender, bidder);
@@ -363,5 +369,6 @@ contract QuantumPhunksMarketMultiV2 is OwnableUpgradeable, UUPSUpgradeable, Reen
 
     // 38 -> 36: V3 appends lowPriceThreshold and lowPriceBps.
     // 36 -> 32: V4 appends sellerNonce, _offerNonce, _offerEpoch, transferCountEnabled.
+    // slither-disable-next-line naming-convention -- OpenZeppelin storage-gap name
     uint256[32] private __gap;
 }

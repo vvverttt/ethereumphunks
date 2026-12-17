@@ -45,6 +45,7 @@ contract QuantumPhunksMarketMultiV5 is QuantumPhunksMarketMultiV4 {
             address c = cs[i];
             uint256 id = ids[i];
             if (!allowedCollections[c]) revert CollectionNotAllowed();
+            // slither-disable-next-line calls-loop -- one call per item of a batch the caller sent; only allow-listed collections, caller pays
             if (ICollection(c).ownerOf(id) != msg.sender) revert NotTokenOwner();
             offers[c][id] = Offer(true, msg.sender, minWeis[i], address(0));
             _bind(c, id);
@@ -62,6 +63,7 @@ contract QuantumPhunksMarketMultiV5 is QuantumPhunksMarketMultiV4 {
         for (uint256 i = 0; i < n; ) {
             address c = cs[i];
             uint256 id = ids[i];
+            // slither-disable-next-line calls-loop -- one call per item of a batch the caller sent; only allow-listed collections, caller pays
             if (ICollection(c).ownerOf(id) != msg.sender) revert NotTokenOwner();
             delete offers[c][id];
             emit PhunkNoLongerForSale(c, id);
@@ -89,8 +91,7 @@ contract QuantumPhunksMarketMultiV5 is QuantumPhunksMarketMultiV4 {
         // Effects
         delete offers[c][id];
         _settle(c, id, o.seller, msg.value);
-        Bid memory b = bids[c][id];
-        if (b.bidder == msg.sender) { delete bids[c][id]; pendingWithdrawals[msg.sender] += b.value; }
+        _refundOwnBid(c, id);
 
         // Interactions. `from` is the listing's seller, checked just above to be the token's
         // current owner with a live listing; that is how a marketplace sale works.
@@ -116,61 +117,70 @@ contract QuantumPhunksMarketMultiV5 is QuantumPhunksMarketMultiV4 {
         if (n == 0 || n != ids.length || n != maxPrices.length) revert BadBatch();
         if (marketPaused) revert MarketIsPaused();
 
-        uint256[] memory hit = new uint256[](n);      // index into cs/ids of each bought item
-        address[] memory sellers = new address[](n);
-        uint256[] memory prices = new uint256[](n);
-        uint256 spent = 0;
-        uint256 bought = 0;
+        Sweep memory sw = _sweepSettle(cs, ids, maxPrices, msg.value);   // pass 1: checks + every state write
+        if (sw.bought == 0) revert NothingBought();
+        uint256 refund = msg.value - sw.spent;                 // spent <= msg.value, enforced per item
+        if (refund > 0) pendingWithdrawals[msg.sender] += refund;
+        _sweepDeliver(cs, ids, sw);                           // pass 2: NFT transfers + points only
+    }
 
-        // Pass 1: checks + effects
+    /// @dev The bought items of one sweep: index into cs/ids, seller and price of each.
+    struct Sweep { uint256[] hit; address[] sellers; uint256[] prices; uint256 bought; uint256 spent; }
+
+    function _sweepSettle(
+        address[] calldata cs,
+        uint256[] calldata ids,
+        uint256[] calldata maxPrices,
+        uint256 budget
+    ) internal returns (Sweep memory sw) {
+        uint256 n = cs.length;
+        sw.hit = new uint256[](n);
+        sw.sellers = new address[](n);
+        sw.prices = new uint256[](n);
         for (uint256 i = 0; i < n; ) {
-            address c = cs[i];
-            uint256 id = ids[i];
-            Offer memory o = offers[c][id];
-
-            if (
-                allowedCollections[c] &&
-                (o.onlySellTo == address(0) || o.onlySellTo == msg.sender) &&
-                o.seller != msg.sender &&
-                o.minValue <= maxPrices[i] &&
-                _offerLive(c, id, o) &&
-                _marketApproved(c, o.seller, id)
-            ) {
-                uint256 price = o.minValue;
-                spent += price;
-                if (spent > msg.value) revert WrongValue();
-
-                delete offers[c][id];
-                _settle(c, id, o.seller, price);
-                Bid memory b = bids[c][id];
-                if (b.bidder == msg.sender) { delete bids[c][id]; pendingWithdrawals[msg.sender] += b.value; }
-
-                hit[bought] = i;
-                sellers[bought] = o.seller;
-                prices[bought] = price;
-                unchecked { ++bought; }
+            Offer memory o = offers[cs[i]][ids[i]];
+            if (_sweepable(cs[i], ids[i], o, maxPrices[i])) {
+                sw.spent += o.minValue;
+                if (sw.spent > budget) revert WrongValue();
+                delete offers[cs[i]][ids[i]];
+                _settle(cs[i], ids[i], o.seller, o.minValue);
+                _refundOwnBid(cs[i], ids[i]);
+                sw.hit[sw.bought] = i;
+                sw.sellers[sw.bought] = o.seller;
+                sw.prices[sw.bought] = o.minValue;
+                unchecked { ++sw.bought; }
             }
             unchecked { ++i; }
         }
+    }
 
-        if (bought == 0) revert NothingBought();
-        if (spent > msg.value) revert WrongValue();
-
-        uint256 refund = msg.value - spent;
-        if (refund > 0) pendingWithdrawals[msg.sender] += refund;
-
-        // Pass 2: interactions only. Each seller was checked live and approved in pass 1.
-        for (uint256 k = 0; k < bought; ) {
-            uint256 i = hit[k];
-            // slither-disable-next-line arbitrary-send-erc20
-            ICollection(cs[i]).transferFrom(sellers[k], msg.sender, ids[i]);
-            emit PhunkBought(cs[i], ids[i], prices[k], sellers[k], msg.sender);
+    function _sweepDeliver(address[] calldata cs, uint256[] calldata ids, Sweep memory sw) internal {
+        for (uint256 k = 0; k < sw.bought; ) {
+            uint256 i = sw.hit[k];
+            // slither-disable-next-line arbitrary-send-erc20,calls-loop -- one call per item of a batch the caller sent; only allow-listed collections, caller pays
+            ICollection(cs[i]).transferFrom(sw.sellers[k], msg.sender, ids[i]);
+            emit PhunkBought(cs[i], ids[i], sw.prices[k], sw.sellers[k], msg.sender);
             unchecked { ++k; }
         }
-
         if (pointsAddress != address(0) && pointsPerBuy != 0) {
-            try IPoints(pointsAddress).addPoints(msg.sender, pointsPerBuy * bought) {} catch {}
+            try IPoints(pointsAddress).addPoints(msg.sender, pointsPerBuy * sw.bought) {} catch {}
         }
+    }
+
+    /// @dev A buyer who had bid on the piece they just bought gets that bid back (pull balance).
+    function _refundOwnBid(address c, uint256 id) internal {
+        Bid memory b = bids[c][id];
+        if (b.bidder == msg.sender) { delete bids[c][id]; pendingWithdrawals[msg.sender] += b.value; }
+    }
+
+    /// @dev Whether the sweep may buy (c, id) under `o` for at most `maxPrice`: allowed
+    ///      collection, open to this buyer, not their own, within their max, still live (owner,
+    ///      nonce, transfer count) and the market is approved to move it. Same test as V4.
+    function _sweepable(address c, uint256 id, Offer memory o, uint256 maxPrice) internal view returns (bool) {
+        if (!allowedCollections[c]) return false;
+        if (o.onlySellTo != address(0) && o.onlySellTo != msg.sender) return false;
+        if (o.seller == msg.sender || o.minValue > maxPrice) return false;
+        return _offerLive(c, id, o) && _marketApproved(c, o.seller, id);
     }
 
     /// @notice Points config. Turning points off (p == 0) always clears the address too, and

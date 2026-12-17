@@ -305,4 +305,15 @@ contract MarketV5Test is Test {
         assertEq(v5.ok, v4.ok, "revert");
         assertEq(abi.encode(v5), abi.encode(v4), "outcome");
     }
+    function test_sweep_underfunded_reverts_WrongValue() public {
+        vm.startPrank(alice);
+        m.offerPhunkForSale(address(a), 1, 1 ether);
+        m.offerPhunkForSale(address(a), 2, 1 ether);
+        vm.stopPrank();
+        uint256[] memory mx = new uint256[](2); mx[0] = 1 ether; mx[1] = 1 ether;
+        vm.prank(bob);
+        vm.expectRevert(QuantumPhunksMarketMultiV2.WrongValue.selector);
+        m.buyPhunkBatch{value: 1.5 ether}(_arr(address(a), 2), _ids(1, 2), mx);
+        assertEq(a.ownerOf(1), alice); assertEq(a.ownerOf(2), alice);
+    }
 }

@@ -69,6 +69,7 @@ contract QuantumPhunksMarketMultiV3 is QuantumPhunksMarketMultiV2 {
         if (lowPriceThreshold != 0 && price < lowPriceThreshold) {
             fee = (price * lowPriceBps) / MAX_BPS;
         } else {
+            // slither-disable-next-line unused-return,calls-loop -- only one value of the tuple is needed / probe call; one call per item of a batch the caller sent; only allow-listed collections, caller pays
             (, fee) = ICollection(collection).royaltyInfo(tokenId, price);
         }
         // Same guard V2 had: a fee may never exceed the sale, or `price - fee` underflows and
@@ -83,6 +84,7 @@ contract QuantumPhunksMarketMultiV3 is QuantumPhunksMarketMultiV2 {
         internal
         override
     {
+        // slither-disable-next-line unused-return,calls-loop -- only one value of the tuple is needed / probe call; one call per item of a batch the caller sent; only allow-listed collections, caller pays
         (address recv, ) = ICollection(collection).royaltyInfo(tokenId, price);
         uint256 fee = _feeFor(collection, tokenId, price);
 
