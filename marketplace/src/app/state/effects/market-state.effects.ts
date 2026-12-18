@@ -126,19 +126,30 @@ export class MarketStateEffects {
     switchMap(({ marketSlug }) => {
       // Clear old events immediately on collection switch
       this.store.dispatch(dataStateActions.setEvents({ events: [] }));
+      const starts: Record<string, number[]> = {};
       return combineLatest([
         this.store.select(appStateSelectors.selectEventTypeFilter),
         this.store.select(appStateSelectors.selectEventPage)
       ]).pipe(
         // tap(([eventTypeFilter, page]) => console.log('fetchEvents$', {eventTypeFilter, page})),
-        switchMap(([eventTypeFilter, page]) =>
-          this.dataSvc.fetchEvents(page * 48, 48, eventTypeFilter, marketSlug).pipe(
+        // Each page starts where the previous one stopped reading: fetchEvents may read several
+        // pages' worth when hidden escrow deposits leave one nearly empty (nextOffset).
+        switchMap(([eventTypeFilter, page]) => {
+          const key = String(eventTypeFilter);
+          if (page === 0 || !starts[key]) starts[key] = [0];
+          const offset = starts[key][page] ?? page * 48;
+          return this.dataSvc.fetchEvents(offset, 48, eventTypeFilter, marketSlug).pipe(
+            tap(events => { const n = (events as any)?.nextOffset; if (typeof n === 'number') starts[key][page + 1] = n; }),
             map(events => ({ events, page }))
-          )
-        ),
+          );
+        }),
         scan((acc, { events, page }) => {
           if (page === 0) return events;
-          return [...acc, ...events];
+          // fetchEvents reads past a page that hidden escrow deposits left nearly empty, so
+          // the next page can start with rows already shown: drop those.
+          const key = (e: any) => [e.hashId, e.type, e.from, e.to, e.blockTimestamp, e.value].join('|');
+          const seen = new Set(acc.map(key));
+          return [...acc, ...(events ?? []).filter((e) => !seen.has(key(e)))];
         }, [] as Event[]),
       );
     }),

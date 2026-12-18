@@ -689,6 +689,13 @@ export class DataService {
     return data;
   }
 
+  /** A transfer into a market's escrow: hidden from activity feeds. */
+  private isEscrowDeposit(event: any): boolean {
+    if (event?.type !== 'transfer') return false;
+    const marketAddrs = [environment.marketAddress, ...((environment as any).oldMarketAddresses || [])];
+    return marketAddrs.includes(event.to?.toLowerCase());
+  }
+
   fetchEvents(
     offset: number,
     limit: number,
@@ -705,15 +712,38 @@ export class DataService {
     const isWonFilter = type === 'Won';
     // Bids filter is a composite of marketplace V3_2 BidEntered + auction-house AuctionBid
     const isBidsFilter = (type as string) === 'Bids';
-    const query = supabase.rpc(
+    const singleRead = isWonFilter || isBidsFilter;
+    const pLimit = singleRead ? 500 : limit;
+    const readRaw = (off: number) => supabase.rpc(
       'fetch_events' + this.suffix,
       {
-        p_limit: (isWonFilter || isBidsFilter) ? 500 : limit,
-        p_type: (type && type !== 'All' && !isWonFilter && !isBidsFilter) ? type : null,
+        p_limit: pLimit,
+        p_type: (type && type !== 'All' && !singleRead) ? type : null,
         p_collection_slug: slug,
-        p_offset: (isWonFilter || isBidsFilter) ? 0 : offset,
+        p_offset: singleRead ? 0 : off,
       }
     );
+    // Escrow deposits are hidden below (the PhunkOffered row says the same thing), so one bulk
+    // listing can fill a whole page with rows nobody sees: the strip then shows 2 items, is too
+    // short to scroll, and never asks for the next page. Keep reading the following pages until
+    // there is half a page to show (at most 10 reads). The result carries nextOffset, where the
+    // next page must start reading so pages never overlap.
+    let nextOffset = offset + pLimit;
+    const query = (async () => {
+      const data: any[] = [];
+      let off = offset;
+      for (let i = 0; i < 10; i++) {
+        const res: any = await readRaw(off);
+        if (res.error) return i === 0 ? res : { data };
+        const raw: any[] = res.data ?? [];
+        data.push(...raw);
+        off += pLimit;
+        nextOffset = off;
+        if (singleRead || raw.length < pLimit) break;
+        if (data.filter((e: any) => !this.isEscrowDeposit(e)).length >= limit / 2) break;
+      }
+      return { data };
+    })();
 
     const rpcFetch$ = from(query).pipe(
       map((res: any) => {
@@ -724,15 +754,7 @@ export class DataService {
             if (tx.from?.toLowerCase() === environment.bridgeAddress) type = 'bridgeIn';
           }
           return { ...tx, type, } as Event;
-        }).filter((event: any) => {
-          // Hide deposits to escrow — the PhunkOffered event is sufficient
-          if (event.type === 'transfer') {
-            const to = event.to?.toLowerCase();
-            const marketAddrs = [environment.marketAddress, ...((environment as any).oldMarketAddresses || [])];
-            if (marketAddrs.includes(to)) return false;
-          }
-          return true;
-        });
+        }).filter((event: any) => !this.isEscrowDeposit(event)); // the PhunkOffered event is sufficient
         if (isWonFilter) {
           result = result?.filter((e: any) => e.type === 'PrizeAwarded' || e.type === 'AuctionSettled');
         }
@@ -773,6 +795,9 @@ export class DataService {
           }),
         );
       }),
+      // where the next page starts reading (see the read loop above); an array property, so
+      // callers that only want the rows are unaffected
+      map((rows: Event[]) => { if (rows) (rows as any).nextOffset = nextOffset; return rows; }),
     );
 
     const result$ = merge(
