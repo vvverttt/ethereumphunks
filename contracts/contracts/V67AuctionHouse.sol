@@ -22,7 +22,8 @@
 /// UUPS escape hatch that the owner renounces once the code is final.
 ///
 /// Roles
-///   owner    upgrades only (UUPS + Ownable2Step). Renounce removes upgrades for good.
+///   owner    upgrades (UUPS + Ownable2Step), and releasing v67 pieces out of the pool to a chosen address
+///            (releaseFromPool). Renounce removes both for good.
 ///   guardian survives renounce; deposit, approve collections, line up / reorder / retime / pull queue
 ///            pieces, pause, delayed unpause, auction length, delayed payout change (lapses after 7 days),
 ///            rescue to the payout address, stuck-auction skip (only when a real settle attempt fails).
@@ -201,6 +202,7 @@ contract V67AuctionHouse is UUPSUpgradeable, Ownable2StepUpgradeable, Reentrancy
     event RescuedETH(address indexed to, uint256 amount);
     event RescuedERC20(address indexed token, address indexed to, uint256 amount);
     event RescuedERC721(address indexed token, uint256 indexed tokenId, address indexed to);
+    event ReleasedFromPool(uint256 indexed tokenId, address indexed to);
 
     // ------------------------------------------------------------------ errors
 
@@ -241,6 +243,8 @@ contract V67AuctionHouse is UUPSUpgradeable, Ownable2StepUpgradeable, Reentrancy
     error PayoutExpired();
     error NotSelf();
     error InsufficientGasForSettleAttempt();
+    error IndexNotDescending();
+    error NotAtIndex(uint256 tokenId, uint256 index);
 
     modifier onlyGuardian() {
         if (msg.sender != guardian) revert NotGuardian();
@@ -320,6 +324,38 @@ contract V67AuctionHouse is UUPSUpgradeable, Ownable2StepUpgradeable, Reentrancy
             emit Deposited(id, address(this));
         }
         if (started && !paused && !_auction.active) _openNext();
+    }
+
+    /// @notice Owner only: take v67 pieces back OUT of the random pool and send them to `to` (e.g. another
+    ///         sale contract). `indexes[k]` is where `ids[k]` sits in the pool right now (read poolIds); give
+    ///         them in strictly DESCENDING index order, so each swap-with-last removal only moves a piece from
+    ///         above every index still to come, and the rest of the hints stay true. The live auction's piece
+    ///         has already left the pool array, so it can never be released here.
+    // slither-disable-next-line calls-loop
+    function releaseFromPool(address to, uint256[] calldata ids, uint256[] calldata indexes)
+        external
+        onlyOwner
+        nonReentrant
+    {
+        if (to == address(0) || to == address(this)) revert ZeroAddress();
+        uint256 len = ids.length;
+        if (len != indexes.length) revert LengthMismatch();
+        uint256 prev = type(uint256).max;
+        for (uint256 k; k < len; ++k) {
+            uint256 id = ids[k];
+            uint256 i = indexes[k];
+            if (i >= prev) revert IndexNotDescending();
+            prev = i;
+            uint256 n = _pool.length;
+            if (i >= n || _pool[i] != id) revert NotAtIndex(id, i);
+            _pool[i] = _pool[n - 1];
+            _pool.pop();
+            inPool[id] = false;
+            emit ReleasedFromPool(id, to);
+        }
+        // ...then the transfers. All-or-nothing: if any fails, the whole release reverts.
+        IERC721 n_ = nft;
+        for (uint256 k; k < len; ++k) n_.transferFrom(address(this), to, ids[k]);
     }
 
     /// @notice Pieces must come in through deposit() / queue(). A safe transfer sent here by mistake bounces.
