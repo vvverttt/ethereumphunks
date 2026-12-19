@@ -1,0 +1,411 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+import "forge-std/Test.sol";
+import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
+import {PhilipLotteryV67Erc721Sale} from "../../contracts/PhilipLotteryV67_Sale.sol";
+
+/// Behaves like the live v67 NFT on the lottery path: transferFromLottery = safe transfer, so a contract
+/// buyer gets onERC721Received (and can revert it).
+contract SaleMockNFT {
+    mapping(uint256 => address) public raw;
+    address public lottery;
+    function setLottery(address l) external { lottery = l; }
+    function isImageSet(uint256) external pure returns (bool) { return true; }
+    function ownerOfRaw(uint256 id) external view returns (address) { return raw[id]; }
+    function ownerOf(uint256 id) external view returns (address) { return raw[id]; }
+    function preMintTo(address to, uint256 id) external { raw[id] = to; }
+    function mintFromLottery(address to, uint256 id) external {
+        require(msg.sender == lottery && raw[id] == address(0), "mint");
+        raw[id] = to; _check(to, address(0), id);
+    }
+    function transferFromLottery(address to, uint256 id) external {
+        require(msg.sender == lottery, "not lottery");
+        require(raw[id] == lottery, "not held");
+        raw[id] = to; _check(to, lottery, id);
+    }
+    function _check(address to, address from, uint256 id) internal {
+        if (to.code.length != 0) {
+            bytes4 r = IRecv(to).onERC721Received(msg.sender, from, id, "");
+            require(r == IRecv.onERC721Received.selector, "bad receiver");
+        }
+    }
+}
+interface IRecv { function onERC721Received(address, address, uint256, bytes calldata) external returns (bytes4); }
+
+contract MockVRF {
+    uint256 public nextId = 1;
+    function calculateRequestPriceNative(uint32, uint32) external pure returns (uint256) { return 0.001 ether; }
+    function requestRandomWordsInNative(uint32, uint16, uint32, bytes calldata) external payable returns (uint256) { return nextId++; }
+}
+
+/// Contract buyer: accepts NFTs, refuses ETH (so its refund must be escrowed, not lost or blocking).
+contract NoEthBuyer {
+    function buy(PhilipLotteryV67Erc721Sale l, uint256[] calldata ids) external payable { l.buy{value: msg.value}(ids); }
+    function onERC721Received(address, address, uint256, bytes calldata) external pure returns (bytes4) { return this.onERC721Received.selector; }
+    function withdraw(PhilipLotteryV67Erc721Sale l) external { l.withdrawRefund(); }
+    receive() external payable { revert("no eth"); }
+}
+/// Contract buyer that refuses the NFT: the whole buy must revert, nothing changes.
+contract RejectNftBuyer {
+    function buy(PhilipLotteryV67Erc721Sale l, uint256[] calldata ids) external payable { l.buy{value: msg.value}(ids); }
+    function onERC721Received(address, address, uint256, bytes calldata) external pure returns (bytes4) { revert("no"); }
+    receive() external payable {}
+}
+/// Tries to re-enter buy() from the NFT hook.
+contract ReenterBuyer {
+    PhilipLotteryV67Erc721Sale public l; uint256 public other; bool public tried; bool public reentered;
+    function set(PhilipLotteryV67Erc721Sale l_, uint256 other_) external { l = l_; other = other_; }
+    function buy(uint256[] calldata ids) external payable { l.buy{value: msg.value}(ids); }
+    function onERC721Received(address, address, uint256, bytes calldata) external returns (bytes4) {
+        if (!tried) {
+            tried = true;
+            uint256[] memory ids = new uint256[](1); ids[0] = other;
+            try l.buy{value: 0}(ids) { reentered = true; } catch {}
+        }
+        return this.onERC721Received.selector;
+    }
+    receive() external payable {}
+}
+
+contract PhupremeSaleBase is Test {
+    PhilipLotteryV67Erc721Sale l;
+    SaleMockNFT nft;
+    MockVRF vrf;
+    address payable treasury = payable(address(0x7EA));
+    address alice = address(0xA11CE);
+    address bob = address(0xB0B);
+
+    // classes like the real plan: 1 regular, 2 Dysto, 3 plain turtle (tiered), 4 1/1 turtle
+    uint96 constant P1 = 0.00367 ether;
+    uint96 constant P2 = 0.0067 ether;
+    uint96 constant P3 = 0.0167 ether;
+    uint96 constant STEP3 = 0.01 ether;
+    uint96 constant P4 = 0.067 ether;
+    uint24 constant TIER = 5;     // small tier for tests (real: 971)
+    uint256 constant HELD = 200;  // ids 1..200 held by the lottery
+
+    function setUp() public virtual {
+        nft = new SaleMockNFT();
+        vrf = new MockVRF();
+        l = PhilipLotteryV67Erc721Sale(payable(address(new ERC1967Proxy(
+            address(new PhilipLotteryV67Erc721Sale()),
+            abi.encodeCall(PhilipLotteryV67Erc721Sale.initialize, (address(nft), treasury))))));
+        nft.setLottery(address(l));
+        for (uint256 id = 1; id <= HELD; ++id) nft.preMintTo(address(l), id);
+        // ids 1-50 class 1, 51-100 class 2, 101-180 class 3, 181-200 class 4
+        _setClasses(1, 50, 1); _setClasses(51, 100, 2); _setClasses(101, 180, 3); _setClasses(181, 200, 4);
+        l.setSaleClass(1, P1, 0, 0, 0);
+        l.setSaleClass(2, P2, 0, 0, 0);
+        l.setSaleClass(3, P3, STEP3, TIER, 2);
+        l.setSaleClass(4, P4, 0, 0, 0);
+        l.setSaleOpen(true);
+        vm.deal(alice, 1e30);
+        vm.deal(bob, 1000 ether);
+    }
+
+    mapping(uint256 => uint256) internal _words;
+    uint256[] internal _touched;
+    function _setClasses(uint256 from, uint256 to, uint256 cls) internal {
+        delete _touched;
+        for (uint256 id = from; id <= to; ++id) {
+            uint256 w = id >> 6; uint256 sh = (id & 63) << 2;
+            _words[w] = (_words[w] & ~(uint256(0xF) << sh)) | (cls << sh);
+        }
+        uint256 a = from >> 6; uint256 b = to >> 6;
+        uint256[] memory idx = new uint256[](b - a + 1);
+        uint256[] memory ws = new uint256[](b - a + 1);
+        for (uint256 w = a; w <= b; ++w) { idx[w - a] = w; ws[w - a] = _words[w]; }
+        l.setClassWords(idx, ws);
+    }
+
+    function _ids1(uint256 a) internal pure returns (uint256[] memory r) { r = new uint256[](1); r[0] = a; }
+    function _range(uint256 from, uint256 n) internal pure returns (uint256[] memory r) {
+        r = new uint256[](n); for (uint256 i; i < n; ++i) r[i] = from + i;
+    }
+    function _quote(uint256[] memory ids) internal view returns (uint256 t) {
+        // replicate tier logic off-chain: walk the ids in order
+        uint256[16] memory soldNow;
+        for (uint256 c = 1; c <= 4; ++c) { (, , , , uint24 s) = l.saleClasses(c); soldNow[c] = s; }
+        for (uint256 i; i < ids.length; ++i) {
+            uint256 c = l.classOf(ids[i]);
+            (uint96 p, uint96 st, uint24 ts, uint8 ms, ) = l.saleClasses(c);
+            uint256 steps = ts == 0 ? 0 : soldNow[c] / ts; if (steps > ms) steps = ms;
+            t += uint256(p) + steps * uint256(st);
+            soldNow[c]++;
+        }
+    }
+    function _solvent() internal view {
+        assertGe(address(l).balance, l.totalPendingRefunds() + l.totalCommittedETH(), "insolvent");
+    }
+}
+
+contract PhupremeSaleTest is PhupremeSaleBase {
+    event Sold(address indexed buyer, uint256 indexed tokenId, uint256 cls, uint256 price);
+
+    function test_classes_and_prices() public view {
+        assertEq(l.classOf(1), 1); assertEq(l.classOf(50), 1);
+        assertEq(l.classOf(51), 2); assertEq(l.classOf(101), 3); assertEq(l.classOf(200), 4);
+        assertEq(l.classOf(201), 0); assertEq(l.classOf(0), 0);
+        assertEq(l.priceOf(1), P1); assertEq(l.priceOf(51), P2); assertEq(l.priceOf(101), P3); assertEq(l.priceOf(181), P4);
+        assertEq(l.priceOf(201), 0, "class 0 not for sale");
+    }
+
+    function test_buy_one_each_class() public {
+        uint256[] memory ids = new uint256[](4); ids[0] = 1; ids[1] = 51; ids[2] = 101; ids[3] = 181;
+        uint256 total = uint256(P1) + P2 + P3 + P4;
+        vm.expectEmit(true, true, false, true); emit Sold(alice, 1, 1, P1);
+        vm.prank(alice); uint256 paid = l.buy{value: total}(ids);
+        assertEq(paid, total);
+        for (uint256 i; i < 4; ++i) { assertEq(nft.raw(ids[i]), alice); assertTrue(l.reserved(ids[i])); assertEq(l.priceOf(ids[i]), 0); }
+        assertEq(l.pendingRefunds(treasury), total, "treasury credited");
+        assertEq(address(l).balance, total);
+        _solvent();
+    }
+
+    function test_tiers_step_and_cap() public {
+        // class 3: 5 at 0.0167, 5 at 0.0267, then 0.0367 forever (maxSteps 2)
+        uint256 base = 101;
+        for (uint256 i; i < 20; ++i) {
+            uint256 expect = i < 5 ? P3 : i < 10 ? P3 + STEP3 : P3 + 2 * STEP3;
+            assertEq(l.priceOf(base + i), expect, "tier price");
+            vm.prank(alice); l.buy{value: expect}(_ids1(base + i));
+        }
+        (, , , , uint24 sold) = l.saleClasses(3);
+        assertEq(sold, 20);
+    }
+
+    function test_tier_changes_inside_one_batch() public {
+        uint256[] memory ids = _range(101, 12);   // 5 @P3, 5 @P3+S, 2 @P3+2S
+        uint256 expect = 5 * uint256(P3) + 5 * (P3 + STEP3) + 2 * (P3 + 2 * STEP3);
+        assertEq(_quote(ids), expect);
+        vm.prank(alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidPayment.selector);
+        l.buy{value: expect - 1}(ids);
+        vm.prank(alice); assertEq(l.buy{value: expect}(ids), expect);
+    }
+
+    function test_excess_refunded() public {
+        uint256 before = alice.balance;
+        vm.prank(alice); l.buy{value: 1 ether}(_ids1(1));
+        assertEq(alice.balance, before - P1, "only the price is kept");
+        assertEq(l.pendingRefunds(alice), 0);
+        _solvent();
+    }
+
+    function test_refund_escrowed_when_buyer_refuses_eth() public {
+        NoEthBuyer b = new NoEthBuyer(); vm.deal(address(b), 0);
+        b.buy{value: 1 ether}(l, _ids1(1));
+        assertEq(nft.raw(1), address(b));
+        assertEq(l.pendingRefunds(address(b)), 1 ether - P1, "excess escrowed, not lost");
+        _solvent();
+    }
+
+    function test_nft_refusal_reverts_everything() public {
+        RejectNftBuyer b = new RejectNftBuyer();
+        vm.expectRevert(bytes("no"));   // the buyer's own hook refusal bubbles up
+        b.buy{value: P1}(l, _ids1(1));
+        assertEq(nft.raw(1), address(l)); assertFalse(l.reserved(1)); assertEq(l.pendingRefunds(treasury), 0);
+        (, , , , uint24 sold) = l.saleClasses(1); assertEq(sold, 0);
+    }
+
+    function test_reentry_blocked() public {
+        ReenterBuyer b = new ReenterBuyer(); b.set(l, 2);
+        b.buy{value: P1}(_ids1(1));
+        assertTrue(b.tried()); assertFalse(b.reentered(), "re-entry must fail");
+        assertEq(nft.raw(2), address(l));
+    }
+
+    function test_reverts() public {
+        vm.startPrank(alice);
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidQuantity.selector); l.buy{value: 0}(new uint256[](0));
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidQuantity.selector); l.buy{value: 100 ether}(_range(1, 51));
+        vm.expectRevert(abi.encodeWithSelector(PhilipLotteryV67Erc721Sale.NotForSale.selector, 201)); l.buy{value: 1 ether}(_ids1(201)); // class 0
+        vm.expectRevert(abi.encodeWithSelector(PhilipLotteryV67Erc721Sale.NotForSale.selector, 10001)); l.buy{value: 1 ether}(_ids1(10001));
+        uint256[] memory dup = new uint256[](2); dup[0] = 3; dup[1] = 3;
+        vm.expectRevert(abi.encodeWithSelector(PhilipLotteryV67Erc721Sale.NotForSale.selector, 3)); l.buy{value: 1 ether}(dup);
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidPayment.selector); l.buy{value: P1 - 1}(_ids1(1));
+        vm.stopPrank();
+        // not held by the lottery (class set, but owned elsewhere)
+        _setClasses(300, 300, 1); nft.preMintTo(bob, 300);
+        vm.prank(alice); vm.expectRevert(abi.encodeWithSelector(PhilipLotteryV67Erc721Sale.NotForSale.selector, 300)); l.buy{value: 1 ether}(_ids1(300));
+        // owner hold via setReserved
+        l.setReserved(5, true);
+        vm.prank(alice); vm.expectRevert(abi.encodeWithSelector(PhilipLotteryV67Erc721Sale.NotForSale.selector, 5)); l.buy{value: 1 ether}(_ids1(5));
+        // price 0 class (configured class without a price) is not for sale
+        l.setSaleClass(1, 0, 0, 0, 0);
+        vm.prank(alice); vm.expectRevert(abi.encodeWithSelector(PhilipLotteryV67Erc721Sale.NotForSale.selector, 1)); l.buy{value: 1 ether}(_ids1(1));
+        // closed
+        l.setSaleOpen(false);
+        vm.prank(alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.SaleClosed.selector); l.buy{value: 1 ether}(_ids1(51));
+    }
+
+    function test_bought_once_never_again_even_if_returned() public {
+        vm.prank(alice); l.buy{value: P1}(_ids1(1));
+        nft.preMintTo(address(l), 1);   // someone sends it back to the lottery
+        assertEq(l.priceOf(1), 0, "reserved after sale");
+        vm.prank(bob); vm.expectRevert(abi.encodeWithSelector(PhilipLotteryV67Erc721Sale.NotForSale.selector, 1));
+        l.buy{value: 1 ether}(_ids1(1));
+    }
+
+    function test_only_owner() public {
+        vm.startPrank(alice);
+        vm.expectRevert(); l.setSaleOpen(false);
+        vm.expectRevert(); l.setSaleClass(1, 1, 0, 0, 0);
+        vm.expectRevert(); l.setClassWords(new uint256[](1), new uint256[](1));
+        vm.stopPrank();
+    }
+
+    function test_admin_bounds() public {
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidSize.selector); l.setSaleClass(0, 1, 0, 0, 0);
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidSize.selector); l.setSaleClass(16, 1, 0, 0, 0);
+        uint256[] memory idx = new uint256[](1); idx[0] = 157; // 10,000 >> 6 = 156 is the last word
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.TokenOutOfRange.selector); l.setClassWords(idx, new uint256[](1));
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.LengthMismatch.selector); l.setClassWords(new uint256[](2), new uint256[](1));
+    }
+
+    function test_setSaleClass_keeps_sold() public {
+        vm.prank(alice); l.buy{value: 1 ether}(_range(101, 6));
+        l.setSaleClass(3, P3, STEP3, TIER, 2);
+        (, , , , uint24 sold) = l.saleClasses(3);
+        assertEq(sold, 6);
+        assertEq(l.priceOf(110), P3 + STEP3);
+    }
+
+    function test_id_10000_sellable() public {
+        nft.preMintTo(address(l), 10000);
+        _setClasses(10000, 10000, 4);
+        assertEq(l.priceOf(10000), P4);
+        vm.prank(alice); l.buy{value: P4}(_ids1(10000));
+        assertEq(nft.raw(10000), alice);
+    }
+
+    function test_buy_removes_from_lottery_pool() public {
+        l.addPoolTokens(_range(1, 10));
+        assertEq(l.poolSize(), 10);
+        vm.prank(alice); l.buy{value: 1 ether}(_ids1(4));
+        assertEq(l.poolSize(), 9);
+        uint256[] memory items = l.poolItems(0, 9);
+        for (uint256 i; i < 9; ++i) assertTrue(items[i] != 4);
+    }
+
+    function test_cannot_starve_pending_spin() public {
+        l.addPoolTokens(_ids1(1));
+        l.setVRFConfig(address(vrf), 2_500_000, 3);
+        l.setLotteryConfig(0.1 ether, 1, true);
+        address[] memory cs = new address[](0); uint256[] memory ts = new uint256[](0);
+        vm.prank(alice, alice); l.requestMint{value: 0.1 ether + 0.001 ether}(1, cs, ts);
+        // the only pool token is committed to the in-flight spin: buying it must revert
+        vm.prank(bob); vm.expectRevert(PhilipLotteryV67Erc721Sale.NoTokensAvailable.selector);
+        l.buy{value: 1 ether}(_ids1(1));
+        _solvent();
+    }
+
+    function test_surplus_withdraw_cannot_take_sale_money() public {
+        vm.prank(alice); l.buy{value: P4}(_ids1(181));
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidPayment.selector);
+        l.withdrawSurplusETH(payable(address(this)), 1);
+        vm.prank(treasury); l.withdrawRefund();
+        assertEq(treasury.balance, P4);
+        assertEq(address(l).balance, 0);
+    }
+
+    function test_carl_routing_applies() public {
+        address router = address(0xCA21);
+        l.setCarlBondRouter(router); l.setCarlRouteBps(2500); l.setCarlRoutingEnabled(true);
+        vm.prank(alice); l.buy{value: P4}(_ids1(181));
+        assertEq(l.pendingRefunds(router), uint256(P4) / 4);
+        assertEq(l.pendingRefunds(treasury), P4 - uint256(P4) / 4);
+        _solvent();
+    }
+
+    // ─── fuzz ───
+
+    function testFuzz_packing(uint256 id, uint8 cls) public {
+        id = bound(id, 1, 10000); cls = uint8(bound(cls, 0, 15));
+        uint256 neighbour = id == 10000 ? id - 1 : id + 1;
+        uint256 nb = l.classOf(neighbour);
+        _setClasses(id, id, cls);
+        assertEq(l.classOf(id), cls);
+        assertEq(l.classOf(neighbour), nb, "neighbour untouched");
+    }
+
+    function testFuzz_tier_math(uint96 price, uint96 step, uint24 tierSize, uint8 maxSteps, uint8 buys) public {
+        price = uint96(bound(price, 1, 10 ether)); step = uint96(bound(step, 0, 1 ether));
+        tierSize = uint24(bound(tierSize, 0, 10)); buys = uint8(bound(buys, 1, 50));
+        l.setSaleClass(3, price, step, tierSize, maxSteps);
+        uint256 paidSum;
+        for (uint256 i; i < 80 && i < buys; ++i) {
+            uint256 steps = tierSize == 0 ? 0 : i / tierSize; if (steps > maxSteps) steps = maxSteps;
+            uint256 expect = uint256(price) + steps * uint256(step);
+            assertEq(l.priceOf(101 + i), expect);
+            vm.prank(alice); paidSum += l.buy{value: expect}(_ids1(101 + i));
+        }
+        assertEq(l.pendingRefunds(treasury), paidSum);
+        _solvent();
+    }
+
+    function testFuzz_batch_any_mix(uint256 seed, uint8 n, uint96 extra) public {
+        n = uint8(bound(n, 1, 50)); extra = uint96(bound(extra, 0, 5 ether));
+        uint256[] memory ids = new uint256[](n);
+        // distinct ids across all classes
+        uint256 start = bound(seed, 1, HELD - n + 1);
+        for (uint256 i; i < n; ++i) ids[i] = start + i;
+        uint256 q = _quote(ids);
+        uint256 before = alice.balance;
+        vm.prank(alice); uint256 paid = l.buy{value: q + extra}(ids);
+        assertEq(paid, q, "contract total == off-chain quote");
+        assertEq(alice.balance, before - q, "excess back");
+        assertEq(l.pendingRefunds(treasury), q);
+        for (uint256 i; i < n; ++i) assertEq(nft.raw(ids[i]), alice);
+        _solvent();
+    }
+}
+
+/// Invariant: random buyers, random batches, random overpay, owner flips the sale and reprices.
+contract SaleHandler is Test {
+    PhilipLotteryV67Erc721Sale l; SaleMockNFT nft; address owner;
+    uint256 public paidTotal; uint256 public soldCount;
+    mapping(uint256 => address) public buyerOf;
+    constructor(PhilipLotteryV67Erc721Sale l_, SaleMockNFT n_, address o) { l = l_; nft = n_; owner = o; }
+    function buy(uint256 seed, uint8 n, uint96 extra, uint8 who) external {
+        n = uint8(bound(n, 1, 8)); extra = uint96(bound(extra, 0, 1 ether));
+        address b = address(uint160(0xB000 + (who % 5)));
+        uint256[] memory ids = new uint256[](n);
+        for (uint256 i; i < n; ++i) ids[i] = bound(uint256(keccak256(abi.encode(seed, i))), 1, 205);
+        uint256 q;
+        for (uint256 i; i < n; ++i) q += l.priceOf(ids[i]) + 1 ether; // generous upper bound
+        vm.deal(b, q + extra);
+        vm.prank(b);
+        try l.buy{value: q + extra}(ids) returns (uint256 paid) {
+            paidTotal += paid; soldCount += n;
+            for (uint256 i; i < n; ++i) buyerOf[ids[i]] = b;
+        } catch {}
+    }
+    function flip(bool open) external { vm.prank(owner); l.setSaleOpen(open); }
+    function reprice(uint96 p) external { p = uint96(bound(p, 1, 1 ether)); vm.prank(owner); l.setSaleClass(1, p, 0, 0, 0); }
+}
+
+contract PhupremeSaleInvariant is PhupremeSaleBase {
+    SaleHandler h;
+    function setUp() public override {
+        super.setUp();
+        h = new SaleHandler(l, nft, address(this));
+        targetContract(address(h));
+    }
+    function invariant_solvent() public view { _solvent(); }
+    function invariant_treasury_gets_every_wei() public view {
+        assertEq(l.pendingRefunds(treasury), h.paidTotal());
+    }
+    function invariant_sold_counts_match() public view {
+        uint256 s;
+        for (uint256 c = 1; c <= 4; ++c) { (, , , , uint24 x) = l.saleClasses(c); s += x; }
+        assertEq(s, h.soldCount());
+    }
+    function invariant_every_sold_id_reached_its_buyer() public view {
+        for (uint256 id = 1; id <= 205; ++id) {
+            address b = h.buyerOf(id);
+            if (b != address(0)) assertEq(nft.raw(id), b);
+            else if (id <= HELD) assertEq(nft.raw(id), address(l));
+        }
+    }
+}

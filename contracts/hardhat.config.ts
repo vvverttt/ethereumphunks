@@ -79,6 +79,10 @@ const config: HardhatUserConfig = {
       'contracts/QuantumPhunksVault.sol': {
         version: '0.8.36', settings: { evmVersion: 'paris', optimizer: { enabled: true, runs: 200 }, viaIR: true },
       },
+      // Phupreme pick-your-own sale: PrizeSafe + buy-by-id, appended storage only; bug-fixed compiler.
+      'contracts/PhilipLotteryV67_Sale.sol': {
+        version: '0.8.36', settings: { evmVersion: 'paris', optimizer: { enabled: true, runs: 200 }, viaIR: true },
+      },
       // V66 lottery upgrade (direct hand-off to the auction): fresh impl on the bug-fixed compiler; adds no
       // storage, layout checked against the deployed V66 with validateUpgrade.
       'contracts/PhilipLotteryV66_1.sol': {

@@ -58,3 +58,24 @@ runs = 5000
 runs = 500
 depth = 60
 fail_on_revert = false
+
+# Phupreme pick-your-own sale (PhilipLotteryV67_Sale) suite, on the deploy compiler (0.8.36 paris viaIR).
+# Run: FOUNDRY_PROFILE=phupreme forge test
+[profile.phupreme]
+src = 'foundry-test/phupreme'
+test = 'foundry-test/phupreme'
+out = 'foundry-out-phupreme'
+solc = '0.8.36'
+evm_version = 'paris'
+via_ir = true
+optimizer = true
+optimizer_runs = 200
+fs_permissions = [{ access = "read", path = "./foundry-test/phupreme/data" }]
+
+[profile.phupreme.fuzz]
+runs = 5000
+
+[profile.phupreme.invariant]
+runs = 500
+depth = 60
+fail_on_revert = false
