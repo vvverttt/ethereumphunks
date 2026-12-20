@@ -46,11 +46,12 @@ contract PhupremeSaleForkTest is Test {
         uint256 g = gasleft();
         l.setClassWords(idx, words);
         emit log_named_uint("gas: setClassWords (all 157 words, one tx)", g - gasleft());
-        l.setSaleClass(1, 0.00367 ether, 0, 0, 0);
-        l.setSaleClass(2, 0.0067 ether, 0, 0, 0);
-        l.setSaleClass(3, 0.0167 ether, 0.01 ether, 971, 2);
-        l.setSaleClass(4, 0.067 ether, 0, 0, 0);
+        l.setSaleClass(1, 0.00367 ether, 0, 0, 0, 0);
+        l.setSaleClass(2, 0.0067 ether, 0, 0, 0, 0);
+        l.setSaleClass(3, 0.0167 ether, 0.01 ether, 971, 2, 0);
+        l.setSaleClass(4, 0.067 ether, 0, 0, 0, 3);
         l.setSaleOpen(true);
+        require(l.maxPerWallet() == 67, "live wallet cap is 67");
         vm.stopPrank();
     }
 
