@@ -48,7 +48,7 @@ contract PhupremeSaleForkTest is Test {
         emit log_named_uint("gas: setClassWords (all 157 words, one tx)", g - gasleft());
         l.setSaleClass(1, 0.00367 ether, 0.003 ether, 1911, 2);   // Phokemon: 0.00367 / 0.00667 / 0.00967
         l.setSaleClass(3, 0.0167 ether, 0.01 ether, 971, 2);
-        l.setSaleClass(4, 0.0967 ether, 0, 0, 0);
+        l.setSaleClass(4, 0.067 ether, 0.01 ether, 63, 10);       // 1/1s: 0.067 rising 0.01 every 63 sold, to 0.167
         l.setSaleOpen(true);
         require(l.maxPerWallet() == 67, "live wallet cap is 67");
         vm.stopPrank();
@@ -93,13 +93,13 @@ contract PhupremeSaleForkTest is Test {
             } else if (o == V66 && notHeld == 0) notHeld = id;
         }
         assertTrue(plain != 0 && one != 0 && reg != 0 && notHeld != 0, "found samples");
-        assertEq(l.priceOf(plain), 0.0167 ether); assertEq(l.priceOf(one), 0.0967 ether); assertEq(l.priceOf(reg), 0.00367 ether);
+        assertEq(l.priceOf(plain), 0.0167 ether); assertEq(l.priceOf(one), 0.067 ether); assertEq(l.priceOf(reg), 0.00367 ether);
         assertEq(l.priceOf(notHeld), 0, "a V66 piece is not for sale until it is moved in");
 
         address buyer = makeAddr("buyer");
         vm.deal(buyer, 10 ether);
         uint256[] memory ids = new uint256[](3); ids[0] = plain; ids[1] = one; ids[2] = reg;
-        uint256 total = 0.0167 ether + 0.0967 ether + 0.00367 ether;
+        uint256 total = 0.0167 ether + 0.067 ether + 0.00367 ether;
         vm.prank(buyer, buyer);
         uint256 g = gasleft();
         uint256 paid = l.buy{value: total + 0.5 ether}(ids);
@@ -153,6 +153,34 @@ contract PhupremeSaleForkTest is Test {
 
         vm.prank(OWNER); l.setMatchConfig(0, root);                          // open to everyone
         assertGe(LOTTERY.balance, l.totalPendingRefunds() + l.totalCommittedETH(), "solvent");
+    }
+
+    /// The full 1/1 ladder on the real contract: buy all 685 one-of-ones in order (as several wallets,
+    /// 67 cap) and check the total follows the ladder (all 685 = 79.745 ETH).
+    function test_fork_one_of_one_ladder() public {
+        if (!on) return;
+        _upgradeAndLoad();
+        uint256[] memory ones = new uint256[](685); uint256 n;
+        for (uint256 id = 1; id <= 10000; ++id) if (classes[id] == 4 && IV67(NFT).ownerOfRaw(id) == LOTTERY && !l.reserved(id)) ones[n++] = id;
+        uint256 paidAll; uint256 i; uint256 w;
+        while (i < n) {
+            address b = address(uint160(0xB0000 + w++)); vm.deal(b, 100 ether);
+            uint256 k = n - i < 50 ? n - i : 50;
+            uint256[] memory ids = new uint256[](k);
+            for (uint256 j; j < k; ++j) ids[j] = ones[i + j];
+            vm.prank(b, b); paidAll += l.buy{value: 100 ether}(ids);
+            i += k;
+        }
+        uint256 expect;
+        for (uint256 s; s < n; ++s) { uint256 lv = s / 63; if (lv > 10) lv = 10; expect += 0.067 ether + lv * 0.01 ether; }
+        emit log_named_uint("one-of-ones bought", n);
+        emit log_named_uint("1/1 revenue (wei)", paidAll);
+        assertGt(n, 600, "most 1/1s already held (the rest arrive with the split)");
+        assertEq(paidAll, expect, "ladder total for the held ones");
+        (, , , , uint24 sold) = l.saleClasses(4); assertEq(sold, n);
+        uint256 plan;
+        for (uint256 s; s < 685; ++s) { uint256 lv = s / 63; if (lv > 10) lv = 10; plan += 0.067 ether + lv * 0.01 ether; }
+        assertEq(plan, 79.745 ether, "all 685: plan total");
     }
 
     function test_fork_buy_50_gas() public {
