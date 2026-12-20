@@ -142,7 +142,8 @@ contract PhupremeSaleBase is Test {
             uint256 c = l.classOf(ids[i]);
             (uint96 p, uint96 st, uint24 ts, uint8 ms, ) = l.saleClasses(c);
             uint256 steps = ts == 0 ? 0 : soldNow[c] / ts; if (steps > ms) steps = ms;
-            t += uint256(p) + steps * uint256(st);
+            uint256 exact = l.levelPrices(c, steps);
+            t += exact != 0 ? exact : uint256(p) + steps * uint256(st);
             soldNow[c]++;
         }
     }
@@ -282,6 +283,67 @@ contract PhupremeSaleTest is PhupremeSaleBase {
         (, , , , uint24 sold) = l.saleClasses(3);
         assertEq(sold, 6);
         assertEq(l.priceOf(110), P3 + STEP3);
+    }
+
+    // Exact uneven levels: 0.00367 -> 0.0067 -> 0.00967 (the real non-turtle plan), crossing levels in one batch.
+    function _unevenClass1() internal returns (uint96[] memory lv) {
+        l.setSaleClass(1, P1, 0.003 ether, TIER, 2);
+        lv = new uint96[](3); lv[0] = 0.00367 ether; lv[1] = 0.0067 ether; lv[2] = 0.00967 ether;
+        l.setLevelPrices(1, lv);
+    }
+
+    function test_level_prices_exact_uneven() public {
+        _unevenClass1();
+        for (uint256 i; i < 20; ++i) {
+            uint256 expect = i < 5 ? 0.00367 ether : i < 10 ? 0.0067 ether : 0.00967 ether;
+            assertEq(l.priceOf(1 + i), expect, "level price");
+            vm.prank(alice, alice); l.buy{value: expect}(_ids1(1 + i));
+        }
+    }
+
+    function test_level_prices_inside_one_batch() public {
+        _unevenClass1();
+        uint256[] memory ids = _range(1, 12);   // 5 @0.00367, 5 @0.0067, 2 @0.00967
+        uint256 expect = 5 * 0.00367 ether + 5 * 0.0067 ether + 2 * 0.00967 ether;
+        assertEq(_quote(ids), expect);
+        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidPayment.selector);
+        l.buy{value: expect - 1}(ids);
+        vm.prank(alice, alice); assertEq(l.buy{value: expect}(ids), expect);
+    }
+
+    function test_level_prices_zero_falls_back_to_step() public {
+        l.setSaleClass(1, P1, 0.003 ether, TIER, 2);
+        uint96[] memory lv = new uint96[](2); lv[1] = 0.0067 ether;   // level 0 unset
+        l.setLevelPrices(1, lv);
+        assertEq(l.priceOf(1), P1, "level 0 uses price");
+        vm.prank(alice, alice); l.buy{value: 1 ether}(_range(1, 5));
+        assertEq(l.priceOf(6), 0.0067 ether, "level 1 exact");
+        vm.prank(alice, alice); l.buy{value: 1 ether}(_range(6, 5));
+        assertEq(l.priceOf(11), uint256(P1) + 2 * 0.003 ether, "level 2 unset -> step");
+    }
+
+    function test_level_prices_must_not_fall_and_owner_only() public {
+        uint96[] memory lv = new uint96[](3); lv[0] = 0.0067 ether; lv[1] = 0.00367 ether; lv[2] = 0.00967 ether;
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidPayment.selector); l.setLevelPrices(1, lv);
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidSize.selector); l.setLevelPrices(0, new uint96[](1));
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidSize.selector); l.setLevelPrices(16, new uint96[](1));
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidSize.selector); l.setLevelPrices(1, new uint96[](257));
+        vm.prank(alice, alice); vm.expectRevert(); l.setLevelPrices(1, new uint96[](1));
+    }
+
+    function testFuzz_level_prices_rise(uint96 a, uint96 b, uint96 c, uint8 n) public {
+        a = uint96(bound(a, 1, 1 ether)); b = uint96(bound(b, a, 2 ether)); c = uint96(bound(c, b, 3 ether));
+        l.setSaleClass(1, P1, 0, TIER, 2);
+        uint96[] memory lv = new uint96[](3); lv[0] = a; lv[1] = b; lv[2] = c;
+        l.setLevelPrices(1, lv);
+        uint256 k = bound(n, 1, 40);
+        uint256 last;
+        for (uint256 i; i < k; ++i) {
+            uint256 p = l.priceOf(1 + i);
+            assertGe(p, last, "price never falls");
+            last = p;
+            vm.prank(alice, alice); l.buy{value: p}(_ids1(1 + i));
+        }
     }
 
     function test_id_10000_sellable() public {

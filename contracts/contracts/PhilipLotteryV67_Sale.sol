@@ -50,7 +50,7 @@ interface IPullCredit {
  *         packed 64 ids per word) and per-class prices are owner-set. A class can step up its price by
  *         `step` after every `tierSize` sales, at most `maxSteps` times (e.g. 0.0167 -> 0.0267 -> 0.0367).
  *         Proceeds credit the treasury through the existing pull ledger (CARL routing applies as before).
- *         Storage only appends (4 slots taken from __gap[30]). No randomness, so no reroll surface.
+ *         Storage only appends (5 slots taken from __gap[30]). No randomness, so no reroll surface.
  *
  * Original header:
  * @title PhilipLotteryV67Erc721 — CARL routing upgrade
@@ -890,7 +890,7 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
     /// @notice tokenId => winner, for prizes the winner's wallet refused at delivery.
     mapping(uint256 => address) public prizeOwedTo;
 
-    // ─── Pick-your-own sale (NEW — consumes 4 slots from the old __gap[30]) ───
+    // ─── Pick-your-own sale (NEW — consumes 5 slots from the old __gap[30]) ───
     struct SaleClass {
         uint96 price;      // price of the first tier
         uint96 step;       // added after every `tierSize` sales of this class
@@ -907,21 +907,26 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
     mapping(uint256 => SaleClass) public saleClasses;  // class id (1..15) => pricing
     /// @notice Merkle root of the holder snapshot. Leaf = keccak256(bytes.concat(keccak256(abi.encode(holder, id, phase)))).
     bytes32 public matchRoot;
+    /// @notice Optional exact price per level: levelPrices[cls][level]. 0 = use price + level * step.
+    ///         Lets a class rise unevenly (e.g. 0.00367 -> 0.0067 -> 0.00967). Set with setLevelPrices.
+    mapping(uint256 => mapping(uint256 => uint96)) public levelPrices;
 
     event SaleOpenSet(bool open);
     event SaleClassSet(uint256 indexed cls, uint256 price, uint256 step, uint256 tierSize, uint256 maxSteps);
     event ClassWordsSet(uint256 count);
     event Sold(address indexed buyer, uint256 indexed tokenId, uint256 cls, uint256 price);
     event MatchConfigSet(uint8 phase, bytes32 root);
+    event LevelPricesSet(uint256 indexed cls, uint96[] prices);
 
     function classOf(uint256 tokenId) public view returns (uint256) {
         return (_classWords[tokenId >> 6] >> ((tokenId & 63) << 2)) & 0xF;
     }
 
-    function _classPrice(SaleClass memory c) internal pure returns (uint256) {
+    function _classPrice(uint256 cls, SaleClass memory c) internal view returns (uint256) {
         uint256 steps = c.tierSize == 0 ? 0 : uint256(c.sold) / c.tierSize;
         if (steps > c.maxSteps) steps = c.maxSteps;
-        return uint256(c.price) + steps * uint256(c.step);
+        uint256 exact = levelPrices[cls][steps];
+        return exact != 0 ? exact : uint256(c.price) + steps * uint256(c.step);
     }
 
     /// @notice Current price of `tokenId`, or 0 when it is not buyable right now.
@@ -929,7 +934,7 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
         if (tokenId > MAX_SALE_ID || reserved[tokenId] || prizeOwedTo[tokenId] != address(0) || _awaitingDelivery[tokenId]) return 0;
         uint256 cls = classOf(tokenId);
         if (cls == 0 || nft.ownerOfRaw(tokenId) != address(this)) return 0;
-        return _classPrice(saleClasses[cls]);
+        return _classPrice(cls, saleClasses[cls]);
     }
 
     /// @notice Buy exact ids at their class price. Send at least the total; any excess is refunded.
@@ -1036,6 +1041,18 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
         emit SaleClassSet(cls, price, step, tierSize, maxSteps);
     }
 
+    /// @notice Exact price for levels 0..prices.length-1 of `cls` (level = sold / tierSize, capped at maxSteps).
+    ///         Overwrites those levels only; a 0 entry falls back to price + level * step. Prices must not fall.
+    function setLevelPrices(uint256 cls, uint96[] calldata prices) external onlyOwner {
+        if (cls == 0 || cls > MAX_CLASS || prices.length > 256) revert InvalidSize();
+        uint96 last;
+        for (uint256 i; i < prices.length; ++i) {
+            if (prices[i] != 0) { if (prices[i] < last) revert InvalidPayment(); last = prices[i]; }
+            levelPrices[cls][i] = prices[i];
+        }
+        emit LevelPricesSet(cls, prices);
+    }
+
     /// @notice Write packed class words (word w = ids 64w..64w+63, 4 bits per id, low bits first).
     function setClassWords(uint256[] calldata wordIndexes, uint256[] calldata words) external onlyOwner {
         if (wordIndexes.length != words.length) revert LengthMismatch();
@@ -1046,5 +1063,5 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
         emit ClassWordsSet(words.length);
     }
 
-    uint256[26] private __gap;
+    uint256[25] private __gap;
 }
