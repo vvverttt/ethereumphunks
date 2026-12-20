@@ -23,7 +23,9 @@ for (let id = 1; id <= 10000; id++) {
   if (!v) throw new Error('missing #' + id);
   const has = (k, val) => v.some((x) => x.k === k && x.v === val);
   const turtle = has('Animal', 'Turtle'), one = has('Special', 'One of One'), dysto = has('Special', 'DystoPhunk');
-  const c = turtle ? (one ? 4 : 3) : (dysto ? 2 : 1);
+  // Phokemon: regular + Dysto mixed in ONE tiered class (2026-12-20); class 2 left unused. Turtles: 3 plain, 4 one-of-one.
+  void dysto;
+  const c = turtle ? (one ? 4 : 3) : 1;
   cls[id] = c; counts[c]++;
 }
 // cross-check against the split's turtle list

@@ -46,8 +46,7 @@ contract PhupremeSaleForkTest is Test {
         uint256 g = gasleft();
         l.setClassWords(idx, words);
         emit log_named_uint("gas: setClassWords (all 157 words, one tx)", g - gasleft());
-        l.setSaleClass(1, 0.00367 ether, 0, 0, 0);
-        l.setSaleClass(2, 0.0067 ether, 0, 0, 0);
+        l.setSaleClass(1, 0.00367 ether, 0.003 ether, 1911, 2);   // Phokemon: 0.00367 / 0.00667 / 0.00967
         l.setSaleClass(3, 0.0167 ether, 0.01 ether, 971, 2);
         l.setSaleClass(4, 0.067 ether, 0, 0, 0);
         l.setSaleOpen(true);
@@ -79,7 +78,7 @@ contract PhupremeSaleForkTest is Test {
         // every id's class on-chain matches the data file
         uint256[5] memory cnt;
         for (uint256 id = 1; id <= 10000; ++id) { uint256 c = l.classOf(id); assertEq(c, classes[id], "class"); cnt[c]++; }
-        assertEq(cnt[1], 3566); assertEq(cnt[2], 2167); assertEq(cnt[3], 3582); assertEq(cnt[4], 685); assertEq(cnt[0], 0);
+        assertEq(cnt[1], 5733); assertEq(cnt[2], 0); assertEq(cnt[3], 3582); assertEq(cnt[4], 685); assertEq(cnt[0], 0);
 
         // find real pieces the lottery holds: one plain turtle, one 1/1 turtle, one regular non-turtle
         uint256 plain; uint256 one; uint256 reg; uint256 notHeld;
