@@ -3,7 +3,7 @@
 //
 //   node scripts/phupreme/build-holder-snapshot.mjs [--block N] [--rpc URL] [--etherphunks holders.json]
 //
-// Leaf = (holder, v67 id, phase), OZ StandardMerkleTree ['address','uint256','uint8'] - the exact leaf the
+// Leaves: match = (holder, v67 id, phase); holder-stage membership = (holder, 0, 0). OZ StandardMerkleTree ['address','uint256','uint8'] - the exact leaf the
 // contract checks: keccak256(bytes.concat(keccak256(abi.encode(holder, id, phase)))), sorted-pair hashing.
 // Matching rule (same as the old twinSwap): holding #N in a collection matches v67 #N. v67 ids are 1..10,000.
 // Re-run any time and send the new root with setMatchConfig - the old proofs stop working.
@@ -35,22 +35,30 @@ const PHASES = [
   // Ethscriptions: not on an ERC-721, so the holder list comes from a file: [{ "id": 1, "owner": "0x..." }, ...]
   // made by fetch-etherphunks-holders.mjs (public api.ethscriptions.com, escrowed items credited to the depositor)
   { phase: 6, name: 'EtherPhunks',     kind: 'file',   file: arg('--etherphunks', path.join(here, '..', '..', 'foundry-test', 'phupreme', 'data', 'etherphunks-holders.json')) },
+  // Punks: not ERC-721 (punkIndexToAddress). A punk sitting in a wrapper counts for the wrapped token's owner.
+  { phase: 7, name: 'CryptoPunks V1',  kind: 'punks',  address: '0x6ba6f2207e343923ba692e5cae646fb0f566db8d',
+    wrappers: ['0x282bdd42f4eb70e7a9d9f40c8fea0825b7f68c5d'] },                  // V1 Cryptopunks (Wrapped)
+  { phase: 8, name: 'CryptoPunks',     kind: 'punks',  address: '0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb',
+    wrappers: ['0xb7f7f6c52f2e2fdb1963eab30438024864c313f6',                     // Wrapped Cryptopunks
+               '0x000000000000003607fce1ac9e043a86675c5c2f'] },                  // CryptoPunks 721
 ];
 
 const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11';
 const mcAbi = ['function aggregate3((address target, bool allowFailure, bytes callData)[] calls) view returns ((bool success, bytes returnData)[])'];
 const ownerOf = new ethers.Interface(['function ownerOf(uint256) view returns (address)']);
+const punkOwner = new ethers.Interface(['function punkIndexToAddress(uint256) view returns (address)']);
 
 const provider = new ethers.JsonRpcProvider(RPC, 1, { batchMaxCount: 1, staticNetwork: true });
 const mc = new ethers.Contract(MULTICALL3, mcAbi, provider);
 
-async function erc721Owners(address, blockTag) {
+const ALL_IDS = Array.from({ length: MAX_ID }, (_, i) => i + 1);
+
+async function erc721Owners(address, blockTag, idList = ALL_IDS, iface = ownerOf, fn = 'ownerOf') {
   const owners = new Map();
   const CHUNK = 400;
-  for (let start = 1; start <= MAX_ID; start += CHUNK) {
-    const ids = [];
-    for (let id = start; id < start + CHUNK && id <= MAX_ID; ++id) ids.push(id);
-    const calls = ids.map((id) => ({ target: address, allowFailure: true, callData: ownerOf.encodeFunctionData('ownerOf', [id]) }));
+  for (let k = 0; k < idList.length; k += CHUNK) {
+    const ids = idList.slice(k, k + CHUNK); const start = ids[0];
+    const calls = ids.map((id) => ({ target: address, allowFailure: true, callData: iface.encodeFunctionData(fn, [id]) }));
     let res;
     for (let tryN = 0; ; ++tryN) {
       try { res = await mc.aggregate3(calls, { blockTag }); break; }
@@ -58,12 +66,25 @@ async function erc721Owners(address, blockTag) {
     }
     res.forEach((r, i) => {
       if (!r.success || r.returnData.length < 66) return;           // not minted / burned
-      const o = ownerOf.decodeFunctionResult('ownerOf', r.returnData)[0].toLowerCase();
+      const o = iface.decodeFunctionResult(fn, r.returnData)[0].toLowerCase();
       if (o !== ethers.ZeroAddress) owners.set(ids[i], o);
     });
     process.stdout.write(`\r  ${address.slice(0, 10)} ids ${start}-${start + ids.length - 1}: ${owners.size} held`);
   }
   process.stdout.write('\n');
+  return owners;
+}
+
+// punks: raw owner from the punk contract; if a wrapper holds it, the wrapped token's owner
+async function punkOwners(p, blockTag) {
+  const owners = await erc721Owners(p.address, blockTag, ALL_IDS, punkOwner, 'punkIndexToAddress');
+  for (const w of p.wrappers) {
+    const wrapped = [...owners].filter(([, o]) => o === w).map(([id]) => id);
+    if (!wrapped.length) continue;
+    const real = await erc721Owners(w, blockTag, wrapped);
+    for (const id of wrapped) { if (real.has(id)) owners.set(id, real.get(id)); else owners.delete(id); }
+    console.log(`    ${wrapped.length} held by wrapper ${w.slice(0, 10)}, credited to the wrapped token's owner`);
+  }
   return owners;
 }
 
@@ -95,12 +116,17 @@ for (const p of PHASES) {
   let owners = null;
   if (p.kind === 'erc721' && p.address) owners = await erc721Owners(p.address, blockTag);
   if (p.kind === 'file' && p.file) owners = fileOwners(p.file);
+  if (p.kind === 'punks') owners = await punkOwners(p, blockTag);
   if (!owners) { summary.push({ phase: p.phase, name: p.name, missing: true }); console.log(`  phase ${p.phase} ${p.name}: MISSING (no address/file)`); continue; }
   for (const [id, o] of owners) values.push([o, String(id), String(p.phase)]);
   summary.push({ phase: p.phase, name: p.name, source: p.address || p.file, matches: owners.size, wallets: new Set(owners.values()).size });
   console.log(`  phase ${p.phase} ${p.name}: ${owners.size} numbers, ${new Set(owners.values()).size} wallets`);
 }
 if (!values.length) throw new Error('nothing to snapshot');
+// holder stage (matchPhase 255): one membership leaf per wallet holding anything above = (holder, 0, 0)
+const members = [...new Set(values.map((v) => v[0]))];
+for (const w of members) values.push([w, '0', '0']);
+console.log(`  holder stage: ${members.length} wallets hold at least one piece`);
 
 const tree = StandardMerkleTree.of(values, ['address', 'uint256', 'uint8']);
 const byWallet = {};
@@ -110,7 +136,8 @@ for (const [i, v] of tree.entries()) {
   const leaf = tree.leafHash(v);
   if (!contractVerify(proof, leaf, tree.root)) throw new Error(`proof ${i} fails the contract's check`);
   checked++;
-  (byWallet[v[0]] ||= []).push({ id: Number(v[1]), phase: Number(v[2]), proof });
+  const w = (byWallet[v[0]] ||= { member: null, matches: [] });
+  if (v[1] === '0') w.member = proof; else w.matches.push({ id: Number(v[1]), phase: Number(v[2]), proof });
 }
 
 fs.writeFileSync(OUT, JSON.stringify({ block: blockTag, root: tree.root, leaves: values.length, phases: summary, tree: tree.dump() }, null, 1));
