@@ -68,6 +68,17 @@ contract ReenterBuyer {
     receive() external payable {}
 }
 
+/// Stand-in for delegate.xyz v2 (etched at its real address in tests).
+contract MockDelegateRegistry {
+    mapping(address => mapping(address => bool)) public all;                       // to => from
+    mapping(address => mapping(address => mapping(address => bool))) public forContract; // to => from => contract
+    function setAll(address to, address from, bool v) external { all[to][from] = v; }
+    function setContract(address to, address from, address c, bool v) external { forContract[to][from][c] = v; }
+    function checkDelegateForContract(address to, address from, address c, bytes32) external view returns (bool) {
+        return all[to][from] || forContract[to][from][c];
+    }
+}
+
 contract PhupremeSaleBase is Test {
     PhilipLotteryV67Erc721Sale l;
     SaleMockNFT nft;
@@ -290,18 +301,6 @@ contract PhupremeSaleTest is PhupremeSaleBase {
         for (uint256 i; i < 9; ++i) assertTrue(items[i] != 4);
     }
 
-    function test_cannot_starve_pending_spin() public {
-        l.addPoolTokens(_ids1(1));
-        l.setVRFConfig(address(vrf), 2_500_000, 3);
-        l.setLotteryConfig(0.1 ether, 1, true);
-        address[] memory cs = new address[](0); uint256[] memory ts = new uint256[](0);
-        vm.prank(alice, alice); l.requestMint{value: 0.1 ether + 0.001 ether}(1, cs, ts);
-        // the only pool token is committed to the in-flight spin: buying it must revert
-        vm.prank(bob, bob); vm.expectRevert(PhilipLotteryV67Erc721Sale.NoTokensAvailable.selector);
-        l.buy{value: 1 ether}(_ids1(1));
-        _solvent();
-    }
-
     function test_surplus_withdraw_cannot_take_sale_money() public {
         vm.prank(alice, alice); l.buy{value: P4}(_ids1(181));
         vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidPayment.selector);
@@ -407,21 +406,21 @@ contract PhupremeSaleTest is PhupremeSaleBase {
         vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
         l.buy{value: 1 ether}(_ids1(1));                                         // public closed during phases
         vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
-        l.buyMatched{value: 1 ether}(_ids1(182), _one8(2), _oneP(p1));         // phase 2 not open yet
+        l.buyMatched{value: 1 ether}(_ids1(182), _one8(2), _oneP(p1), address(0));         // phase 2 not open yet
         uint256 bal = alice.balance;
-        vm.prank(alice, alice); l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0));
+        vm.prank(alice, alice); l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0), address(0));
         assertEq(nft.raw(5), alice); assertEq(bal - alice.balance, P1, "normal price, no discount");
         l.setMatchConfig(2, root);
-        vm.prank(alice, alice); l.buyMatched{value: 1 ether}(_ids1(182), _one8(2), _oneP(p1));
+        vm.prank(alice, alice); l.buyMatched{value: 1 ether}(_ids1(182), _one8(2), _oneP(p1), address(0));
         assertEq(nft.raw(182), alice);
         vm.prank(bob, bob); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
-        l.buyMatched{value: 1 ether}(_ids1(6), _one8(3), _oneP(p2));           // phase 3 still shut
+        l.buyMatched{value: 1 ether}(_ids1(6), _one8(3), _oneP(p2), address(0));           // phase 3 still shut
         l.setMatchConfig(3, root);
-        vm.prank(bob, bob); l.buyMatched{value: 1 ether}(_ids1(6), _one8(3), _oneP(p2));
+        vm.prank(bob, bob); l.buyMatched{value: 1 ether}(_ids1(6), _one8(3), _oneP(p2), address(0));
         l.setMatchConfig(0, root);                                               // open to all
         vm.prank(bob, bob); l.buy{value: 1 ether}(_ids1(1));
         vm.prank(bob, bob); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
-        l.buyMatched{value: 1 ether}(_ids1(7), _one8(6), _oneP(new bytes32[](0)));
+        l.buyMatched{value: 1 ether}(_ids1(7), _one8(6), _oneP(new bytes32[](0)), address(0));
     }
 
     function test_proof_bound_to_holder_id_and_phase() public {
@@ -429,15 +428,15 @@ contract PhupremeSaleTest is PhupremeSaleBase {
         (bytes32 root, bytes32[] memory p0) = _tree(L, 0);
         l.setMatchConfig(6, root);
         vm.prank(bob, bob); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
-        l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0));           // someone else's proof
+        l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0), address(0));           // someone else's proof
         vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
-        l.buyMatched{value: 1 ether}(_ids1(6), _one8(1), _oneP(p0));           // different number
+        l.buyMatched{value: 1 ether}(_ids1(6), _one8(1), _oneP(p0), address(0));           // different number
         vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
-        l.buyMatched{value: 1 ether}(_ids1(5), _one8(2), _oneP(p0));           // claims a different phase
+        l.buyMatched{value: 1 ether}(_ids1(5), _one8(2), _oneP(p0), address(0));           // claims a different phase
         vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
-        l.buyMatched{value: 1 ether}(_ids1(5), _one8(0), _oneP(p0));           // phase 0 never valid
+        l.buyMatched{value: 1 ether}(_ids1(5), _one8(0), _oneP(p0), address(0));           // phase 0 never valid
         vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.LengthMismatch.selector);
-        l.buyMatched{value: 1 ether}(_range(5, 2), _one8(1), _oneP(p0));
+        l.buyMatched{value: 1 ether}(_range(5, 2), _one8(1), _oneP(p0), address(0));
     }
 
     function test_resnapshot_replaces_old_root() public {
@@ -448,8 +447,8 @@ contract PhupremeSaleTest is PhupremeSaleBase {
         (bytes32 root2, bytes32[] memory q0) = _tree(L, 0);
         l.setMatchConfig(1, root2);
         vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
-        l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0));
-        vm.prank(bob, bob); l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(q0));
+        l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0), address(0));
+        vm.prank(bob, bob); l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(q0), address(0));
         assertEq(nft.raw(5), bob);
     }
 
@@ -457,12 +456,12 @@ contract PhupremeSaleTest is PhupremeSaleBase {
         bytes32[] memory L = _snapshot();
         (bytes32 root, bytes32[] memory p0) = _tree(L, 0);
         l.setMatchConfig(1, root); l.setMaxPerWallet(1);
-        vm.prank(alice, alice); l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0));
+        vm.prank(alice, alice); l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0), address(0));
         vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.WalletLimitReached.selector);
-        l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0));           // cap of 1 reached
+        l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0), address(0));           // cap of 1 reached
         l.setMaxPerWallet(0);
         vm.prank(alice, alice); vm.expectRevert(abi.encodeWithSelector(PhilipLotteryV67Erc721Sale.NotForSale.selector, 5));
-        l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0));           // same proof twice: already sold
+        l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0), address(0));           // same proof twice: already sold
         vm.expectRevert(); vm.prank(alice); l.setMatchConfig(0, bytes32(0));     // only owner
     }
 
@@ -476,9 +475,95 @@ contract PhupremeSaleTest is PhupremeSaleBase {
         (bytes32 root, bytes32[] memory pf) = _tree(L, k);
         l.setMatchConfig(phase, root); l.setMaxPerWallet(0);
         vm.deal(who, 1 ether);
-        vm.prank(who, who); l.buyMatched{value: 1 ether}(_ids1(id), _one8(phase), _oneP(pf));
+        vm.prank(who, who); l.buyMatched{value: 1 ether}(_ids1(id), _one8(phase), _oneP(pf), address(0));
         assertEq(nft.raw(id), who);
         _solvent();
+    }
+
+    // ─── holder stage (255) + delegate.xyz ───
+    address constant REG = 0x00000000000000447e69651d841bD8D104Bed493;
+    function _reg() internal returns (MockDelegateRegistry r) {
+        vm.etch(REG, address(new MockDelegateRegistry()).code);
+        r = MockDelegateRegistry(REG);
+    }
+    function _holderTree() internal pure returns (bytes32[] memory L) {
+        L = new bytes32[](4);
+        L[0] = keccak256(bytes.concat(keccak256(abi.encode(address(0xA11CE), uint256(0), uint8(0)))));  // alice holds something
+        L[1] = _leaf(address(0xA11CE), 5, 1);                                                         // and matches #5 via V2
+        L[2] = _leaf(address(0xB0B), 6, 3);
+        L[3] = keccak256("filler");
+    }
+
+    function test_holder_stage_any_piece() public {
+        bytes32[] memory L = _holderTree();
+        (bytes32 root, bytes32[] memory pm) = _tree(L, 0);
+        (, bytes32[] memory p5) = _tree(L, 1);
+        l.setMatchConfig(6, root);
+        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyAsHolder{value: 1 ether}(_ids1(181), pm, address(0));            // holder stage not open yet
+        l.setMatchConfig(255, root);
+        uint256[] memory any = new uint256[](3); any[0] = 1; any[1] = 120; any[2] = 181;
+        vm.prank(alice, alice); l.buyAsHolder{value: 1 ether}(any, pm, address(0));
+        assertEq(nft.raw(1), alice); assertEq(nft.raw(120), alice); assertEq(nft.raw(181), alice);
+        vm.prank(alice, alice); l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p5), address(0)); // matching still open
+        vm.prank(bob, bob); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyAsHolder{value: 1 ether}(_ids1(2), pm, address(0));               // bob isn't a holder (alice's proof)
+        vm.prank(bob, bob); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buy{value: 1 ether}(_ids1(2));                                       // public still shut
+        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyAsHolder{value: 1 ether}(_ids1(2), p5, address(0));               // a match proof is not a membership proof
+        l.setMatchConfig(0, root);
+        vm.prank(bob, bob); l.buy{value: 1 ether}(_ids1(2));                   // public
+        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyAsHolder{value: 1 ether}(_ids1(3), pm, address(0));               // holder route closed once public
+    }
+
+    function test_delegate_hot_wallet_buys_for_cold() public {
+        MockDelegateRegistry r = _reg();
+        address carol = address(0xCA201); vm.deal(carol, 10 ether);
+        bytes32[] memory L = _holderTree();
+        (bytes32 root, bytes32[] memory pm) = _tree(L, 0);
+        (, bytes32[] memory p5) = _tree(L, 1);
+        l.setMatchConfig(255, root);
+        vm.prank(carol, carol); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotAuthorized.selector);
+        l.buyAsHolder{value: 1 ether}(_ids1(181), pm, alice);                  // no delegation yet
+        r.setContract(carol, alice, address(0xDEAD), true);                     // delegated for ANOTHER contract
+        vm.prank(carol, carol); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotAuthorized.selector);
+        l.buyAsHolder{value: 1 ether}(_ids1(181), pm, alice);
+        r.setContract(carol, alice, address(l), true);                          // delegated for this contract
+        uint256 aliceBal = alice.balance; uint256 carolBal = carol.balance;
+        vm.prank(carol, carol); l.buyAsHolder{value: 1 ether}(_ids1(181), pm, alice);
+        assertEq(nft.raw(181), alice, "piece goes to the cold wallet");
+        assertEq(carolBal - carol.balance, P4, "hot wallet pays, change back to it");
+        assertEq(alice.balance, aliceBal, "cold wallet untouched");
+        assertEq(l.lotteryMintsOf(alice), 1); assertEq(l.lotteryMintsOf(carol), 0);
+        r.setContract(carol, alice, address(l), false); r.setAll(carol, alice, true); // "delegate everything" also works
+        vm.prank(carol, carol); l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p5), alice);
+        assertEq(nft.raw(5), alice);
+        vm.prank(carol, carol); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyAsHolder{value: 1 ether}(_ids1(182), pm, address(0));              // carol herself is not a holder
+    }
+
+    function test_delegates_share_the_cold_wallet_cap() public {
+        MockDelegateRegistry r = _reg();
+        address h1 = address(0x111); address h2 = address(0x222); vm.deal(h1, 10 ether); vm.deal(h2, 10 ether);
+        r.setAll(h1, alice, true); r.setAll(h2, alice, true);
+        bytes32[] memory L = _holderTree();
+        (bytes32 root, bytes32[] memory pm) = _tree(L, 0);
+        l.setMatchConfig(255, root); l.setMaxPerWallet(3);
+        vm.prank(h1, h1); l.buyAsHolder{value: 1 ether}(_range(1, 2), pm, alice);
+        vm.prank(h2, h2); vm.expectRevert(PhilipLotteryV67Erc721Sale.WalletLimitReached.selector);
+        l.buyAsHolder{value: 1 ether}(_range(3, 2), pm, alice);                // 2 + 2 > 3 for alice
+        vm.prank(h2, h2); l.buyAsHolder{value: 1 ether}(_ids1(3), pm, alice);
+        assertEq(l.lotteryMintsOf(alice), 3);
+    }
+
+    function test_vault_self_is_plain_self() public {
+        bytes32[] memory L = _holderTree();
+        (bytes32 root, bytes32[] memory pm) = _tree(L, 0);
+        l.setMatchConfig(255, root);
+        vm.prank(alice, alice); l.buyAsHolder{value: 1 ether}(_ids1(1), pm, alice); // vault == sender: no registry call
+        assertEq(nft.raw(1), alice);
     }
 
     function testFuzz_packing(uint256 id, uint8 cls) public {

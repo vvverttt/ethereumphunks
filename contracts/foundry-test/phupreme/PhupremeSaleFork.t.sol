@@ -4,6 +4,9 @@ pragma solidity ^0.8.20;
 import "forge-std/Test.sol";
 import {PhilipLotteryV67Erc721Sale} from "../../contracts/PhilipLotteryV67_Sale.sol";
 
+interface IDelegateV2 {
+    function delegateAll(address to, bytes32 rights, bool enable) external payable returns (bytes32);
+}
 interface IUUPS { function upgradeToAndCall(address, bytes calldata) external payable; }
 interface IV67 {
     function ownerOf(uint256) external view returns (address);
@@ -138,17 +141,17 @@ contract PhupremeSaleForkTest is Test {
 
         vm.deal(v2h, 1 ether); vm.deal(ph, 1 ether);
         vm.prank(ph, ph); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
-        l.buyMatched{value: 1 ether}(b, bp, bproofs);                       // Philip phase not open yet
+        l.buyMatched{value: 1 ether}(b, bp, bproofs, address(0));                       // Philip phase not open yet
         vm.prank(ph, ph); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
         l.buy{value: 1 ether}(b);                                             // public closed in phases
         uint256 g = gasleft();
-        vm.prank(v2h, v2h); uint256 paid = l.buyMatched{value: 1 ether}(a, ap, aproofs);
+        vm.prank(v2h, v2h); uint256 paid = l.buyMatched{value: 1 ether}(a, ap, aproofs, address(0));
         emit log_named_uint("gas: buyMatched 1 (13-step proof)", g - gasleft());
         assertEq(paid, 0.0167 ether, "normal plain-turtle price, no discount");
         assertEq(IV67(NFT).ownerOf(v2id), v2h, "V2 holder got their number");
 
         vm.prank(OWNER); l.setMatchConfig(2, root);
-        vm.prank(ph, ph); l.buyMatched{value: 1 ether}(b, bp, bproofs);
+        vm.prank(ph, ph); l.buyMatched{value: 1 ether}(b, bp, bproofs, address(0));
         assertEq(IV67(NFT).ownerOf(pid), ph, "Philip holder got theirs in phase 2");
 
         vm.prank(OWNER); l.setMatchConfig(0, root);                          // open to everyone
@@ -181,6 +184,24 @@ contract PhupremeSaleForkTest is Test {
         uint256 plan;
         for (uint256 s; s < 685; ++s) { uint256 lv = s / 63; if (lv > 10) lv = 10; plan += 0.067 ether + lv * 0.01 ether; }
         assertEq(plan, 79.745 ether, "all 685: plan total");
+    }
+
+    /// Real delegate.xyz v2 registry: a cold wallet delegates to a hot wallet, the hot wallet buys in the
+    /// holder stage for it; the piece lands in the cold wallet.
+    function test_fork_delegate_xyz_holder_stage() public {
+        if (!on) return;
+        _upgradeAndLoad();
+        address cold = makeAddr("cold"); address hot = makeAddr("hot"); vm.deal(hot, 1 ether);
+        bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(cold, uint256(0), uint8(0)))));
+        vm.prank(OWNER); l.setMatchConfig(255, leaf);                          // one-leaf tree: root = leaf
+        uint256 id;
+        for (uint256 i = 1; i <= 10000; ++i) if (classes[i] == 3 && IV67(NFT).ownerOfRaw(i) == LOTTERY && !l.reserved(i)) { id = i; break; }
+        vm.prank(hot, hot); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotAuthorized.selector);
+        l.buyAsHolder{value: 1 ether}(_one(id), new bytes32[](0), cold);
+        vm.prank(cold); IDelegateV2(0x00000000000000447e69651d841bD8D104Bed493).delegateAll(hot, bytes32(0), true);
+        vm.prank(hot, hot); l.buyAsHolder{value: 1 ether}(_one(id), new bytes32[](0), cold);
+        assertEq(IV67(NFT).ownerOf(id), cold, "landed in the cold wallet");
+        assertEq(hot.balance, 1 ether - 0.0167 ether, "hot wallet paid the plain-turtle price");
     }
 
     function test_fork_buy_50_gas() public {

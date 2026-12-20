@@ -19,6 +19,10 @@ interface IVaultBacking {
     function recordBacking(uint256 v67Id, address coll, uint256 v2tokenId, uint256 reclaimValue) external;
 }
 
+interface IDelegateRegistry {
+    function checkDelegateForContract(address to, address from, address contract_, bytes32 rights) external view returns (bool);
+}
+
 interface IERC721Owner {
     function ownerOf(uint256 tokenId) external view returns (address);
 }
@@ -122,7 +126,9 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
     uint16 public constant BPS = 10_000;
     uint256 private constant MAX_BUY = 50;                // ids per buy() call (bounds gas)
     uint256 private constant MAX_CLASS = 15;              // 4-bit class ids; 0 = not for sale
-    uint256 private constant MAX_SALE_ID = 10_000;        // v67 ids are 1..10,000 (the old MAX_TOKEN_ID 9999 left #10000 out)
+    uint256 private constant MAX_SALE_ID = 10_000;
+    uint8 private constant HOLDER_STAGE = 255;            // matchPhase value for the any-holder stage
+    address private constant DELEGATE_REGISTRY = 0x00000000000000447e69651d841bD8D104Bed493; // delegate.xyz v2        // v67 ids are 1..10,000 (the old MAX_TOKEN_ID 9999 left #10000 out)
 
     struct PendingMint {
         address player;
@@ -309,107 +315,8 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
         return orderTotal - credit;
     }
 
-    /// @param surrenderCollections collection address of each NFT to hand over for the discount
-    /// @param surrenderTokenIds    tokenId of each NFT to hand over (parallel to `surrenderCollections`)
-    ///        Buyer must have approved this contract for those collections. Total discount can't exceed the order.
-    // Reviewed: nonReentrant. The ETH-sending call is to the trusted, owner-set Chainlink VRF wrapper
-    // (no callback into arbitrary code). Surrender transferFrom targets are validated (_discountForToken != 0
-    // => only owner-allowlisted collections) and accounting is written before the pulls. Not exploitable.
-    // slither-disable-next-line reentrancy-eth
-    function requestMint(
-        uint8 quantity,
-        address[] calldata surrenderCollections,
-        uint256[] calldata surrenderTokenIds
-    ) external payable nonReentrant {
-        if (msg.sender != tx.origin) revert OnlyEOA();                              // anti-snipe: no contract callers/bots
-        if (!lotteryActive) revert LotteryInactive();
-        if (whitelistEnabled && !whitelisted[msg.sender]) revert NotWhitelisted();  // optional GATE (private phase)
-        if (quantity == 0 || quantity > maxBatchSize) revert InvalidQuantity();
-        uint256 available = _activePool.length - pendingMintQuantity;
-        if (available < quantity) revert NoTokensAvailable();
-        if (available <= SINGLE_MINT_ONLY_THRESHOLD && quantity != 1) revert InvalidQuantity();
-        if (address(vrfWrapper) == address(0)) revert InvalidAddress();
-        if (vrfCallbackGasLimit < minCallbackGas(quantity)) revert InvalidQuantity();
-        uint256 cap = maxPerWallet;
-        if (cap != 0 && lotteryMintsOf[msg.sender] + quantity > cap) revert WalletLimitReached();
-
-        uint256 nSurrender = surrenderCollections.length;
-        if (nSurrender != surrenderTokenIds.length) revert LengthMismatch();
-        if (nSurrender > MAX_SURRENDER_PER_SPIN) revert TooManySurrendered();
-        if (nSurrender != 0 && !discountsEnabled) revert LotteryInactive();          // can't surrender for credit while discounts are off
-
-        uint256 vrfCost = vrfWrapper.calculateRequestPriceNative(vrfCallbackGasLimit, 1);
-        uint256 mintPayment = quote(msg.sender, quantity, surrenderCollections, surrenderTokenIds); // reverts if surrender worth > order (never over-given)
-        (, uint16 wlDiscQty) = _wlDiscount(msg.sender, quantity);
-        whitelistDiscountUsed[msg.sender] += wlDiscQty;                                     // consume the set-amount whitelist allocation
-        uint256 totalCost = mintPayment + vrfCost;
-        if (msg.value < totalCost) revert InvalidPayment();
-
-        // VRF v2.5 native payment REQUIRES extraArgs flagging nativePayment=true,
-        // else the wrapper reverts LINKPaymentInRequestRandomWordsInNative().
-        bytes memory extraArgs = VRFV2PlusClient._argsToBytes(VRFV2PlusClient.ExtraArgsV1({ nativePayment: true }));
-        uint256 requestId = vrfWrapper.requestRandomWordsInNative{value: vrfCost}(
-            vrfCallbackGasLimit,
-            vrfRequestConfirmations,
-            1,
-            extraArgs
-        );
-        // Defense in depth: official Chainlink wrappers never return duplicate ids, but a
-        // malicious or misconfigured wrapper could; block overwrite to keep accounting sane.
-        if (pendingMints[requestId].player != address(0)) revert PendingMintActive();
-        pendingMints[requestId] = PendingMint(msg.sender, quantity, mintPayment, block.number);
-        if (wlDiscQty != 0) _pendingWlDiscQty[requestId] = wlDiscQty;   // so a refund can give it back
-        pendingVRFRequests++;
-        pendingMintQuantity += quantity;
-        lotteryMintsOf[msg.sender] += quantity;
-        totalCommittedETH += mintPayment;           // protect this ETH until the spin settles/cancels
-
-        // Pull & ESCROW the surrendered NFTs (buyer must have approved this contract). Held here while the
-        // spin is pending: forwarded to the treasury on a win (sweepSurrendered), returned to the buyer on refund.
-        for (uint256 i; i < nSurrender; ++i) {
-            address c = surrenderCollections[i];
-            uint256 id = surrenderTokenIds[i];
-            uint256 rv = _discountForToken(c, id);
-            if (rv == 0) revert NotConfigured();                                       // never accept a token worth no discount
-            IERC721Min(c).transferFrom(msg.sender, address(this), id);
-            _surrendered[requestId].push(SurrenderedNFT(c, id, rv));                   // store its value = its Vault reclaim price
-        }
-        if (nSurrender != 0) emit Surrendered(requestId, msg.sender, nSurrender);
-
-        if (msg.value > totalCost) {
-            _refundOrCredit(payable(msg.sender), msg.value - totalCost);
-        }
-
-        emit MintRequested(requestId, msg.sender, quantity, mintPayment);
-    }
-
-    /// @notice Owner-only FREE spin: a real VRF random mint of 1..maxBatchSize to the owner, paying ONLY the
-    ///         VRF fee (no mint price). Works even while the lottery is inactive — for pre-launch testing and
-    ///         free owner pulls. Same random path as a normal spin; the winning token is only known at fulfillment.
-    // Reviewed: nonReentrant + onlyOwner; ETH-sending call is to the trusted Chainlink VRF wrapper only.
-    // slither-disable-next-line reentrancy-eth
-    function ownerSpin(uint8 quantity) external payable onlyOwner nonReentrant {
-        if (quantity == 0 || quantity > maxBatchSize) revert InvalidQuantity();
-        uint256 available = _activePool.length - pendingMintQuantity;
-        if (available < quantity) revert NoTokensAvailable();
-        if (address(vrfWrapper) == address(0)) revert InvalidAddress();
-        if (vrfCallbackGasLimit < minCallbackGas(quantity)) revert InvalidQuantity();
-
-        uint256 vrfCost = vrfWrapper.calculateRequestPriceNative(vrfCallbackGasLimit, 1);
-        if (msg.value < vrfCost) revert InvalidPayment();
-
-        bytes memory extraArgs = VRFV2PlusClient._argsToBytes(VRFV2PlusClient.ExtraArgsV1({ nativePayment: true }));
-        uint256 requestId = vrfWrapper.requestRandomWordsInNative{value: vrfCost}(
-            vrfCallbackGasLimit, vrfRequestConfirmations, 1, extraArgs
-        );
-        if (pendingMints[requestId].player != address(0)) revert PendingMintActive();
-        pendingMints[requestId] = PendingMint(msg.sender, quantity, 0, block.number);  // mintPayment = 0 (free)
-        pendingVRFRequests++;
-        pendingMintQuantity += quantity;
-
-        if (msg.value > vrfCost) _refundOrCredit(payable(msg.sender), msg.value - vrfCost);
-        emit MintRequested(requestId, msg.sender, quantity, 0);
-    }
+    // Sale build: requestMint / ownerSpin (VRF spins) removed - no lottery, everything sells through buy().
+    // The lottery never ran (no pending spins, nothing committed); fulfill/refund paths below stay as they were.
 
     // Reviewed: nonReentrant + caller must be the trusted VRF wrapper. External calls (NFT mint/transfer)
     // are to our own configured collection; pool state is updated safely. Not exploitable.
@@ -992,8 +899,9 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
         uint24 sold;       // ids of this class sold through buy()
     }
     bool public saleOpen;
-    /// @notice 0 = open to everyone (buy). k > 0 = holder phase k: only buyMatched, for snapshot holders
-    ///         of a phase-1..k collection buying the number they matched (V2, Philip, V3, Pepe, Skele, EtherPhunks).
+    /// @notice Sale stage. 0 = public: anyone, buy(). 1..254 = matching phase k: snapshot holders of a
+    ///         phase-1..k collection buy the number they match (buyMatched). 255 = holder stage: every matching
+    ///         phase stays open AND any snapshot holder of any of the collections buys any piece (buyAsHolder).
     uint8 public matchPhase;
     mapping(uint256 => uint256) private _classWords;   // word w holds ids 64w..64w+63, 4 bits each
     mapping(uint256 => SaleClass) public saleClasses;  // class id (1..15) => pricing
@@ -1031,22 +939,45 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
     ///         (shared with lottery mints).
     // slither-disable-next-line reentrancy-no-eth
     function buy(uint256[] calldata tokenIds) external payable nonReentrant returns (uint256) {
-        if (matchPhase != 0) revert NotWhitelisted();   // holder phases first
-        return _buy(tokenIds);
+        if (matchPhase != 0) revert NotWhitelisted();   // holder stages first
+        return _buy(tokenIds, msg.sender);
     }
 
-    /// @notice Holder phase: buy the numbers you matched in the snapshot, at the normal price. `phases[i]`
+    /// @notice Matching phase: buy the numbers you matched in the snapshot, at the normal price. `phases[i]`
     ///         is the phase of the collection you matched with for `tokenIds[i]`; it must be open (<= matchPhase).
-    function buyMatched(uint256[] calldata tokenIds, uint8[] calldata phases, bytes32[][] calldata proofs)
+    ///         `vault` = 0 for yourself, or the snapshot wallet that delegated to you on delegate.xyz (v2):
+    ///         the proofs, the 67 cap and the delivery are then that wallet's; you just pay.
+    function buyMatched(uint256[] calldata tokenIds, uint8[] calldata phases, bytes32[][] calldata proofs, address vault)
         external payable nonReentrant returns (uint256)
     {
+        address account = _account(vault);
         uint256 p = matchPhase;
         if (tokenIds.length != phases.length || tokenIds.length != proofs.length) revert LengthMismatch();
         for (uint256 i; i < tokenIds.length; ++i) {
-            bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(msg.sender, tokenIds[i], phases[i]))));
+            bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(account, tokenIds[i], phases[i]))));
             if (phases[i] == 0 || phases[i] > p || !_verify(proofs[i], leaf)) revert NotWhitelisted();
         }
-        return _buy(tokenIds);
+        return _buy(tokenIds, account);
+    }
+
+    /// @notice Holder stage (matchPhase 255): anyone in the snapshot - holding at least one piece of any of the
+    ///         collections - buys ANY pieces at the current price. Membership leaf = (holder, 0, 0).
+    ///         `vault` works as in buyMatched (delegate.xyz).
+    function buyAsHolder(uint256[] calldata tokenIds, bytes32[] calldata proof, address vault)
+        external payable nonReentrant returns (uint256)
+    {
+        address account = _account(vault);
+        if (matchPhase != HOLDER_STAGE) revert NotWhitelisted();
+        if (!_verify(proof, keccak256(bytes.concat(keccak256(abi.encode(account, uint256(0), uint8(0))))))) revert NotWhitelisted();
+        return _buy(tokenIds, account);
+    }
+
+    /// @dev The wallet a holder purchase is for: the caller, or a `vault` that delegated to the caller on
+    ///      delegate.xyz v2 (for everything, or for this contract).
+    function _account(address vault) internal view returns (address) {
+        if (vault == address(0) || vault == msg.sender) return msg.sender;
+        if (!IDelegateRegistry(DELEGATE_REGISTRY).checkDelegateForContract(msg.sender, vault, address(this), bytes32(0))) revert NotAuthorized();
+        return vault;
     }
 
     /// @dev Sorted-pair Merkle proof (same as OZ MerkleProof / merkletreejs sortPairs).
@@ -1059,14 +990,15 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
         return h == matchRoot;
     }
 
-    function _buy(uint256[] calldata tokenIds) internal returns (uint256 total) {
+    /// @dev Sells `tokenIds` for `account` (cap + delivery); the caller pays and gets any change.
+    function _buy(uint256[] calldata tokenIds, address account) internal returns (uint256 total) {
         if (msg.sender != tx.origin) revert OnlyEOA();
         if (!saleOpen) revert SaleClosed();
         uint256 n = tokenIds.length;
         if (n == 0 || n > MAX_BUY) revert InvalidQuantity();
         uint256 cap = maxPerWallet;
-        if (cap != 0 && lotteryMintsOf[msg.sender] + n > cap) revert WalletLimitReached();
-        lotteryMintsOf[msg.sender] += n;
+        if (cap != 0 && lotteryMintsOf[account] + n > cap) revert WalletLimitReached();
+        lotteryMintsOf[account] += n;
         for (uint256 i; i < n; ++i) {
             uint256 tokenId = tokenIds[i];
             uint256 price = priceOf(tokenId);   // 0 for reserved / owed / not held / class 0 / duplicate in this call
@@ -1076,11 +1008,11 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
             _removeFromPoolForOwner(tokenId);
             reserved[tokenId] = true;
             total += price;
-            emit Sold(msg.sender, tokenId, cls, price);
+            emit Sold(account, tokenId, cls, price);
         }
         if (msg.value < total) revert InvalidPayment();
         _creditTreasury(total);
-        for (uint256 i; i < n; ++i) nft.transferFromLottery(msg.sender, tokenIds[i]);
+        for (uint256 i; i < n; ++i) nft.transferFromLottery(account, tokenIds[i]);
         _refundOrCredit(payable(msg.sender), msg.value - total);
     }
 
