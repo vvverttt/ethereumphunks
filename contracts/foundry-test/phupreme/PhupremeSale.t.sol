@@ -93,7 +93,7 @@ contract PhupremeSaleBase is Test {
     uint96 constant P3 = 0.0167 ether;
     uint96 constant STEP3 = 0.01 ether;
     uint96 constant P4 = 0.067 ether;
-    uint24 constant TIER = 5;     // small tier for tests (real: 971)
+    uint24 constant TIER = 5;     // small tier for tests (real: 1194)
     uint256 constant HELD = 200;  // ids 1..200 held by the lottery
 
     function setUp() public virtual {
