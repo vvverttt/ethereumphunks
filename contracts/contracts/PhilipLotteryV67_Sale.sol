@@ -46,7 +46,7 @@ interface IPullCredit {
  *         packed 64 ids per word) and per-class prices are owner-set. A class can step up its price by
  *         `step` after every `tierSize` sales, at most `maxSteps` times (e.g. 0.0167 -> 0.0267 -> 0.0367).
  *         Proceeds credit the treasury through the existing pull ledger (CARL routing applies as before).
- *         Storage only appends (4 slots taken from __gap[30]). No randomness, so no reroll surface.
+ *         Storage only appends (3 slots taken from __gap[30]). No randomness, so no reroll surface.
  *
  * Original header:
  * @title PhilipLotteryV67Erc721 — CARL routing upgrade
@@ -1007,23 +1007,20 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
     /// @notice tokenId => winner, for prizes the winner's wallet refused at delivery.
     mapping(uint256 => address) public prizeOwedTo;
 
-    // ─── Pick-your-own sale (NEW — consumes 4 slots from the old __gap[30]) ───
+    // ─── Pick-your-own sale (NEW — consumes 3 slots from the old __gap[30]) ───
     struct SaleClass {
         uint96 price;      // price of the first tier
         uint96 step;       // added after every `tierSize` sales of this class
         uint24 tierSize;   // 0 = flat price
         uint8 maxSteps;    // cap on how many steps apply
         uint24 sold;       // ids of this class sold through buy()
-        uint16 walletCap;  // most of this class one wallet may buy (0 = no class cap)
     }
     bool public saleOpen;
     mapping(uint256 => uint256) private _classWords;   // word w holds ids 64w..64w+63, 4 bits each
     mapping(uint256 => SaleClass) public saleClasses;  // class id (1..15) => pricing
-    /// @notice buyer => ids bought per class, 16 bits per class (class c at bits 16c..16c+15).
-    mapping(address => uint256) public saleBoughtPacked;
 
     event SaleOpenSet(bool open);
-    event SaleClassSet(uint256 indexed cls, uint256 price, uint256 step, uint256 tierSize, uint256 maxSteps, uint256 walletCap);
+    event SaleClassSet(uint256 indexed cls, uint256 price, uint256 step, uint256 tierSize, uint256 maxSteps);
     event ClassWordsSet(uint256 count);
     event Sold(address indexed buyer, uint256 indexed tokenId, uint256 cls, uint256 price);
 
@@ -1048,8 +1045,8 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
     /// @notice Buy exact ids at their class price. Send at least the total; any excess is refunded.
     ///         Prices only rise as tiers fill, so sending the quoted total can never overpay.
     ///         Fair-distribution limits: wallets only (no contract callers, so one tx can't buy
-    ///         through many wallets), at most `maxPerWallet` ids per wallet across all classes
-    ///         (shared with lottery mints), and at most `walletCap` ids of each class per wallet.
+    ///         through many wallets) and at most `maxPerWallet` ids per wallet across all classes
+    ///         (shared with lottery mints).
     // slither-disable-next-line reentrancy-no-eth
     function buy(uint256[] calldata tokenIds) external payable nonReentrant returns (uint256 total) {
         if (msg.sender != tx.origin) revert OnlyEOA();
@@ -1059,24 +1056,17 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
         uint256 cap = maxPerWallet;
         if (cap != 0 && lotteryMintsOf[msg.sender] + n > cap) revert WalletLimitReached();
         lotteryMintsOf[msg.sender] += n;
-        uint256 counts = saleBoughtPacked[msg.sender];
         for (uint256 i; i < n; ++i) {
             uint256 tokenId = tokenIds[i];
             uint256 price = priceOf(tokenId);   // 0 for reserved / owed / not held / class 0 / duplicate in this call
             if (price == 0) revert NotForSale(tokenId);
             uint256 cls = classOf(tokenId);
-            SaleClass storage c = saleClasses[cls];
-            uint256 shift = cls << 4;
-            uint256 wcap = c.walletCap;
-            if (wcap != 0 && (counts >> shift) & 0xFFFF >= wcap) revert WalletLimitReached();
-            counts += 1 << shift;
-            c.sold += 1;
+            saleClasses[cls].sold += 1;
             _removeFromPoolForOwner(tokenId);
             reserved[tokenId] = true;
             total += price;
             emit Sold(msg.sender, tokenId, cls, price);
         }
-        saleBoughtPacked[msg.sender] = counts;
         if (msg.value < total) revert InvalidPayment();
         _creditTreasury(total);
         for (uint256 i; i < n; ++i) nft.transferFromLottery(msg.sender, tokenIds[i]);
@@ -1089,11 +1079,11 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
     }
 
     /// @notice Set a class's pricing. Keeps its `sold` count.
-    function setSaleClass(uint256 cls, uint96 price, uint96 step, uint24 tierSize, uint8 maxSteps, uint16 walletCap) external onlyOwner {
+    function setSaleClass(uint256 cls, uint96 price, uint96 step, uint24 tierSize, uint8 maxSteps) external onlyOwner {
         if (cls == 0 || cls > MAX_CLASS) revert InvalidSize();
         SaleClass storage c = saleClasses[cls];
-        c.price = price; c.step = step; c.tierSize = tierSize; c.maxSteps = maxSteps; c.walletCap = walletCap;
-        emit SaleClassSet(cls, price, step, tierSize, maxSteps, walletCap);
+        c.price = price; c.step = step; c.tierSize = tierSize; c.maxSteps = maxSteps;
+        emit SaleClassSet(cls, price, step, tierSize, maxSteps);
     }
 
     /// @notice Write packed class words (word w = ids 64w..64w+63, 4 bits per id, low bits first).
@@ -1106,5 +1096,5 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
         emit ClassWordsSet(words.length);
     }
 
-    uint256[26] private __gap;
+    uint256[27] private __gap;
 }

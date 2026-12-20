@@ -95,10 +95,10 @@ contract PhupremeSaleBase is Test {
         for (uint256 id = 1; id <= HELD; ++id) nft.preMintTo(address(l), id);
         // ids 1-50 class 1, 51-100 class 2, 101-180 class 3, 181-200 class 4
         _setClasses(1, 50, 1); _setClasses(51, 100, 2); _setClasses(101, 180, 3); _setClasses(181, 200, 4);
-        l.setSaleClass(1, P1, 0, 0, 0, 0);
-        l.setSaleClass(2, P2, 0, 0, 0, 0);
-        l.setSaleClass(3, P3, STEP3, TIER, 2, 0);
-        l.setSaleClass(4, P4, 0, 0, 0, 0);
+        l.setSaleClass(1, P1, 0, 0, 0);
+        l.setSaleClass(2, P2, 0, 0, 0);
+        l.setSaleClass(3, P3, STEP3, TIER, 2);
+        l.setSaleClass(4, P4, 0, 0, 0);
         l.setSaleOpen(true);
         vm.deal(alice, 1e30);
         vm.deal(bob, 1000 ether);
@@ -126,10 +126,10 @@ contract PhupremeSaleBase is Test {
     function _quote(uint256[] memory ids) internal view returns (uint256 t) {
         // replicate tier logic off-chain: walk the ids in order
         uint256[16] memory soldNow;
-        for (uint256 c = 1; c <= 4; ++c) { (, , , , uint24 s, ) = l.saleClasses(c); soldNow[c] = s; }
+        for (uint256 c = 1; c <= 4; ++c) { (, , , , uint24 s) = l.saleClasses(c); soldNow[c] = s; }
         for (uint256 i; i < ids.length; ++i) {
             uint256 c = l.classOf(ids[i]);
-            (uint96 p, uint96 st, uint24 ts, uint8 ms, , ) = l.saleClasses(c);
+            (uint96 p, uint96 st, uint24 ts, uint8 ms, ) = l.saleClasses(c);
             uint256 steps = ts == 0 ? 0 : soldNow[c] / ts; if (steps > ms) steps = ms;
             t += uint256(p) + steps * uint256(st);
             soldNow[c]++;
@@ -171,7 +171,7 @@ contract PhupremeSaleTest is PhupremeSaleBase {
             assertEq(l.priceOf(base + i), expect, "tier price");
             vm.prank(alice, alice); l.buy{value: expect}(_ids1(base + i));
         }
-        (, , , , uint24 sold, ) = l.saleClasses(3);
+        (, , , , uint24 sold) = l.saleClasses(3);
         assertEq(sold, 20);
     }
 
@@ -207,7 +207,7 @@ contract PhupremeSaleTest is PhupremeSaleBase {
         vm.expectRevert(bytes("no"));   // the buyer's own hook refusal bubbles up
         b.buy{value: P1}(l, _ids1(1));
         assertEq(nft.raw(1), address(l)); assertFalse(l.reserved(1)); assertEq(l.pendingRefunds(treasury), 0);
-        (, , , , uint24 sold, ) = l.saleClasses(1); assertEq(sold, 0);
+        (, , , , uint24 sold) = l.saleClasses(1); assertEq(sold, 0);
     }
 
     function test_reentry_blocked() public {
@@ -234,7 +234,7 @@ contract PhupremeSaleTest is PhupremeSaleBase {
         l.setReserved(5, true);
         vm.prank(alice, alice); vm.expectRevert(abi.encodeWithSelector(PhilipLotteryV67Erc721Sale.NotForSale.selector, 5)); l.buy{value: 1 ether}(_ids1(5));
         // price 0 class (configured class without a price) is not for sale
-        l.setSaleClass(1, 0, 0, 0, 0, 0);
+        l.setSaleClass(1, 0, 0, 0, 0);
         vm.prank(alice, alice); vm.expectRevert(abi.encodeWithSelector(PhilipLotteryV67Erc721Sale.NotForSale.selector, 1)); l.buy{value: 1 ether}(_ids1(1));
         // closed
         l.setSaleOpen(false);
@@ -252,14 +252,14 @@ contract PhupremeSaleTest is PhupremeSaleBase {
     function test_only_owner() public {
         vm.startPrank(alice, alice);
         vm.expectRevert(); l.setSaleOpen(false);
-        vm.expectRevert(); l.setSaleClass(1, 1, 0, 0, 0, 0);
+        vm.expectRevert(); l.setSaleClass(1, 1, 0, 0, 0);
         vm.expectRevert(); l.setClassWords(new uint256[](1), new uint256[](1));
         vm.stopPrank();
     }
 
     function test_admin_bounds() public {
-        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidSize.selector); l.setSaleClass(0, 1, 0, 0, 0, 0);
-        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidSize.selector); l.setSaleClass(16, 1, 0, 0, 0, 0);
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidSize.selector); l.setSaleClass(0, 1, 0, 0, 0);
+        vm.expectRevert(PhilipLotteryV67Erc721Sale.InvalidSize.selector); l.setSaleClass(16, 1, 0, 0, 0);
         uint256[] memory idx = new uint256[](1); idx[0] = 157; // 10,000 >> 6 = 156 is the last word
         vm.expectRevert(PhilipLotteryV67Erc721Sale.TokenOutOfRange.selector); l.setClassWords(idx, new uint256[](1));
         vm.expectRevert(PhilipLotteryV67Erc721Sale.LengthMismatch.selector); l.setClassWords(new uint256[](2), new uint256[](1));
@@ -267,8 +267,8 @@ contract PhupremeSaleTest is PhupremeSaleBase {
 
     function test_setSaleClass_keeps_sold() public {
         vm.prank(alice, alice); l.buy{value: 1 ether}(_range(101, 6));
-        l.setSaleClass(3, P3, STEP3, TIER, 2, 0);
-        (, , , , uint24 sold, ) = l.saleClasses(3);
+        l.setSaleClass(3, P3, STEP3, TIER, 2);
+        (, , , , uint24 sold) = l.saleClasses(3);
         assertEq(sold, 6);
         assertEq(l.priceOf(110), P3 + STEP3);
     }
@@ -353,44 +353,19 @@ contract PhupremeSaleTest is PhupremeSaleBase {
         assertEq(l.lotteryMintsOf(alice), 100);
     }
 
-    function test_class_cap_for_one_of_ones() public {
-        l.setSaleClass(4, P4, 0, 0, 0, 3);
-        vm.prank(alice, alice); l.buy{value: 1 ether}(_range(181, 3));
-        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.WalletLimitReached.selector);
-        l.buy{value: 1 ether}(_ids1(184));
-        vm.prank(alice, alice); l.buy{value: 1 ether}(_ids1(1));            // other classes still open to her
-        vm.prank(bob, bob); vm.expectRevert(PhilipLotteryV67Erc721Sale.WalletLimitReached.selector);
-        l.buy{value: 1 ether}(_range(184, 4));                              // 4 in one batch: none sold
-        assertEq(nft.raw(184), address(l));
-        vm.prank(bob, bob); l.buy{value: 1 ether}(_range(184, 3));
-        uint256 packed = l.saleBoughtPacked(alice);
-        assertEq((packed >> 64) & 0xFFFF, 3, "class 4 lane"); assertEq((packed >> 16) & 0xFFFF, 1, "class 1 lane");
-    }
-
-    function test_class_cap_counts_survive_repricing() public {
-        l.setSaleClass(4, P4, 0, 0, 0, 2);
-        vm.prank(alice, alice); l.buy{value: 1 ether}(_range(181, 2));
-        l.setSaleClass(4, P4 * 2, 0, 0, 0, 2);
-        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.WalletLimitReached.selector);
-        l.buy{value: 1 ether}(_ids1(183));
-        l.setSaleClass(4, P4, 0, 0, 0, 3);                                   // owner can loosen it
-        vm.prank(alice, alice); l.buy{value: 1 ether}(_ids1(183));
-    }
-
-    function testFuzz_caps(uint8 total, uint8 classCap, uint8 n1, uint8 n4) public {
-        total = uint8(bound(total, 0, 80)); classCap = uint8(bound(classCap, 0, 20));
-        n1 = uint8(bound(n1, 1, 50)); n4 = uint8(bound(n4, 1, 20));
-        l.setMaxPerWallet(total); l.setSaleClass(4, P4, 0, 0, 0, classCap);
+    function testFuzz_wallet_cap(uint8 total, uint8 n1, uint8 n2) public {
+        total = uint8(bound(total, 0, 80)); n1 = uint8(bound(n1, 1, 50)); n2 = uint8(bound(n2, 1, 50));
+        l.setMaxPerWallet(total);
         bool ok1 = total == 0 || n1 <= total;
         vm.prank(alice, alice);
         if (ok1) l.buy{value: 10 ether}(_range(1, n1));
         else { vm.expectRevert(PhilipLotteryV67Erc721Sale.WalletLimitReached.selector); l.buy{value: 10 ether}(_range(1, n1)); }
         uint256 had = ok1 ? n1 : 0;
-        bool ok4 = (total == 0 || had + n4 <= total) && (classCap == 0 || n4 <= classCap);
+        bool ok2 = total == 0 || had + n2 <= total;
         vm.prank(alice, alice);
-        if (ok4) l.buy{value: 10 ether}(_range(181, n4));
-        else { vm.expectRevert(PhilipLotteryV67Erc721Sale.WalletLimitReached.selector); l.buy{value: 10 ether}(_range(181, n4)); }
-        assertEq(l.lotteryMintsOf(alice), had + (ok4 ? n4 : 0));
+        if (ok2) l.buy{value: 10 ether}(_range(101, n2));
+        else { vm.expectRevert(PhilipLotteryV67Erc721Sale.WalletLimitReached.selector); l.buy{value: 10 ether}(_range(101, n2)); }
+        assertEq(l.lotteryMintsOf(alice), had + (ok2 ? n2 : 0));
         _solvent();
     }
 
@@ -406,7 +381,7 @@ contract PhupremeSaleTest is PhupremeSaleBase {
     function testFuzz_tier_math(uint96 price, uint96 step, uint24 tierSize, uint8 maxSteps, uint8 buys) public {
         price = uint96(bound(price, 1, 10 ether)); step = uint96(bound(step, 0, 1 ether));
         tierSize = uint24(bound(tierSize, 0, 10)); buys = uint8(bound(buys, 1, 50));
-        l.setSaleClass(3, price, step, tierSize, maxSteps, 0);
+        l.setSaleClass(3, price, step, tierSize, maxSteps);
         uint256 paidSum;
         for (uint256 i; i < 80 && i < buys; ++i) {
             uint256 steps = tierSize == 0 ? 0 : i / tierSize; if (steps > maxSteps) steps = maxSteps;
@@ -456,7 +431,7 @@ contract SaleHandler is Test {
         } catch {}
     }
     function flip(bool open) external { vm.prank(owner); l.setSaleOpen(open); }
-    function reprice(uint96 p) external { p = uint96(bound(p, 1, 1 ether)); vm.prank(owner); l.setSaleClass(1, p, 0, 0, 0, 0); }
+    function reprice(uint96 p) external { p = uint96(bound(p, 1, 1 ether)); vm.prank(owner); l.setSaleClass(1, p, 0, 0, 0); }
 }
 
 contract PhupremeSaleInvariant is PhupremeSaleBase {
@@ -472,7 +447,7 @@ contract PhupremeSaleInvariant is PhupremeSaleBase {
     }
     function invariant_sold_counts_match() public view {
         uint256 s;
-        for (uint256 c = 1; c <= 4; ++c) { (, , , , uint24 x, ) = l.saleClasses(c); s += x; }
+        for (uint256 c = 1; c <= 4; ++c) { (, , , , uint24 x) = l.saleClasses(c); s += x; }
         assertEq(s, h.soldCount());
     }
     function invariant_every_sold_id_reached_its_buyer() public view {
