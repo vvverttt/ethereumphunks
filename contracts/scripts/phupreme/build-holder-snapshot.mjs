@@ -24,16 +24,17 @@ const OUT = path.join(here, '..', '..', 'foundry-test', 'phupreme', 'data', 'hol
 const PROOFS = path.join(here, '..', '..', 'foundry-test', 'phupreme', 'data', 'holder-proofs.json');
 const MAX_ID = 10_000;
 
-// Phase order = the order holders get in. Fill the three blank addresses before the real snapshot;
+// Phase order = the order holders get in (phase k opens collections 1..k). Reorder by changing the numbers;
 // a phase with no address (or no file) is skipped and listed in the output as missing.
 const PHASES = [
   { phase: 1, name: 'CryptoPhunks V2', kind: 'erc721', address: '0xf07468ead8cf26c752c676e43c814fee9c8cf402' },
   { phase: 2, name: 'Philip Intern',   kind: 'erc721', address: '0xa82f3a61f002f83eba7d184c50bb2a8b359ca1ce' },
-  { phase: 3, name: 'CryptoPhunks V3', kind: 'erc721', address: '' },
-  { phase: 4, name: 'PepePhunks',      kind: 'erc721', address: '' },
-  { phase: 5, name: 'Skelephunks',     kind: 'erc721', address: '' },
+  { phase: 3, name: 'V3 Phunks',       kind: 'erc721', address: '0xb7d405bee01c70a9577316c1b9c2505f146e8842' },
+  { phase: 4, name: 'PepePhunks',      kind: 'erc721', address: '0xc00ffeb7cf191c3432ede000478901f99fd53633' },
+  { phase: 5, name: 'Skelephunks',     kind: 'erc721', address: '0x7db8cd89308a295bb2d7f809b05db6389e9a6d88' },
   // Ethscriptions: not on an ERC-721, so the holder list comes from a file: [{ "id": 1, "owner": "0x..." }, ...]
-  { phase: 6, name: 'EtherPhunks',     kind: 'file',   file: arg('--etherphunks', '') },
+  // made by fetch-etherphunks-holders.mjs (public api.ethscriptions.com, escrowed items credited to the depositor)
+  { phase: 6, name: 'EtherPhunks',     kind: 'file',   file: arg('--etherphunks', path.join(here, '..', '..', 'foundry-test', 'phupreme', 'data', 'etherphunks-holders.json')) },
 ];
 
 const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11';
