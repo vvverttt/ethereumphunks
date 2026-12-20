@@ -369,6 +369,118 @@ contract PhupremeSaleTest is PhupremeSaleBase {
         _solvent();
     }
 
+    // ─── holder phases (snapshot Merkle) ───
+    function _leaf(address who, uint256 id, uint8 phase) internal pure returns (bytes32) {
+        return keccak256(bytes.concat(keccak256(abi.encode(who, id, phase))));
+    }
+    function _hp(bytes32 a, bytes32 b) internal pure returns (bytes32) {
+        return a < b ? keccak256(abi.encode(a, b)) : keccak256(abi.encode(b, a));
+    }
+    /// root + proof for leaf `k` of a power-of-two leaf list
+    function _tree(bytes32[] memory leaves, uint256 k) internal pure returns (bytes32 root, bytes32[] memory proof) {
+        uint256 n = leaves.length; uint256 depth; while ((1 << depth) < n) depth++;
+        proof = new bytes32[](depth);
+        bytes32[] memory lvl = leaves; uint256 idx = k;
+        for (uint256 d; d < depth; ++d) {
+            proof[d] = lvl[idx ^ 1];
+            bytes32[] memory nxt = new bytes32[](lvl.length / 2);
+            for (uint256 i; i < nxt.length; ++i) nxt[i] = _hp(lvl[2 * i], lvl[2 * i + 1]);
+            lvl = nxt; idx >>= 1;
+        }
+        root = lvl[0];
+    }
+    // snapshot: alice matched #5 via V2 (phase 1) and #182 via Philip (phase 2); bob matched #6 via V3 (phase 3)
+    function _snapshot() internal pure returns (bytes32[] memory L) {
+        L = new bytes32[](4);
+        L[0] = _leaf(address(0xA11CE), 5, 1); L[1] = _leaf(address(0xA11CE), 182, 2);
+        L[2] = _leaf(address(0xB0B), 6, 3);   L[3] = _leaf(address(0xB0B), 7, 6);
+    }
+    function _one8(uint8 a) internal pure returns (uint8[] memory r) { r = new uint8[](1); r[0] = a; }
+    function _oneP(bytes32[] memory p) internal pure returns (bytes32[][] memory r) { r = new bytes32[][](1); r[0] = p; }
+
+    function test_phases_gate_in_order() public {
+        bytes32[] memory L = _snapshot();
+        (bytes32 root, bytes32[] memory p0) = _tree(L, 0);
+        (, bytes32[] memory p1) = _tree(L, 1);
+        (, bytes32[] memory p2) = _tree(L, 2);
+        l.setMatchConfig(1, root);
+        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buy{value: 1 ether}(_ids1(1));                                         // public closed during phases
+        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyMatched{value: 1 ether}(_ids1(182), _one8(2), _oneP(p1));         // phase 2 not open yet
+        uint256 bal = alice.balance;
+        vm.prank(alice, alice); l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0));
+        assertEq(nft.raw(5), alice); assertEq(bal - alice.balance, P1, "normal price, no discount");
+        l.setMatchConfig(2, root);
+        vm.prank(alice, alice); l.buyMatched{value: 1 ether}(_ids1(182), _one8(2), _oneP(p1));
+        assertEq(nft.raw(182), alice);
+        vm.prank(bob, bob); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyMatched{value: 1 ether}(_ids1(6), _one8(3), _oneP(p2));           // phase 3 still shut
+        l.setMatchConfig(3, root);
+        vm.prank(bob, bob); l.buyMatched{value: 1 ether}(_ids1(6), _one8(3), _oneP(p2));
+        l.setMatchConfig(0, root);                                               // open to all
+        vm.prank(bob, bob); l.buy{value: 1 ether}(_ids1(1));
+        vm.prank(bob, bob); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyMatched{value: 1 ether}(_ids1(7), _one8(6), _oneP(new bytes32[](0)));
+    }
+
+    function test_proof_bound_to_holder_id_and_phase() public {
+        bytes32[] memory L = _snapshot();
+        (bytes32 root, bytes32[] memory p0) = _tree(L, 0);
+        l.setMatchConfig(6, root);
+        vm.prank(bob, bob); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0));           // someone else's proof
+        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyMatched{value: 1 ether}(_ids1(6), _one8(1), _oneP(p0));           // different number
+        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyMatched{value: 1 ether}(_ids1(5), _one8(2), _oneP(p0));           // claims a different phase
+        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyMatched{value: 1 ether}(_ids1(5), _one8(0), _oneP(p0));           // phase 0 never valid
+        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.LengthMismatch.selector);
+        l.buyMatched{value: 1 ether}(_range(5, 2), _one8(1), _oneP(p0));
+    }
+
+    function test_resnapshot_replaces_old_root() public {
+        bytes32[] memory L = _snapshot();
+        (bytes32 root, bytes32[] memory p0) = _tree(L, 0);
+        l.setMatchConfig(1, root);
+        L[0] = _leaf(bob, 5, 1);                                                  // #5's V2 changed hands
+        (bytes32 root2, bytes32[] memory q0) = _tree(L, 0);
+        l.setMatchConfig(1, root2);
+        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0));
+        vm.prank(bob, bob); l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(q0));
+        assertEq(nft.raw(5), bob);
+    }
+
+    function test_matched_buy_still_capped_and_one_owner() public {
+        bytes32[] memory L = _snapshot();
+        (bytes32 root, bytes32[] memory p0) = _tree(L, 0);
+        l.setMatchConfig(1, root); l.setMaxPerWallet(1);
+        vm.prank(alice, alice); l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0));
+        vm.prank(alice, alice); vm.expectRevert(PhilipLotteryV67Erc721Sale.WalletLimitReached.selector);
+        l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0));           // cap of 1 reached
+        l.setMaxPerWallet(0);
+        vm.prank(alice, alice); vm.expectRevert(abi.encodeWithSelector(PhilipLotteryV67Erc721Sale.NotForSale.selector, 5));
+        l.buyMatched{value: 1 ether}(_ids1(5), _one8(1), _oneP(p0));           // same proof twice: already sold
+        vm.expectRevert(); vm.prank(alice); l.setMatchConfig(0, bytes32(0));     // only owner
+    }
+
+    function testFuzz_merkle_any_leaf(uint256 seed, uint8 k, uint8 phase) public {
+        phase = uint8(bound(phase, 1, 6)); k = uint8(bound(k, 0, 7));
+        bytes32[] memory L = new bytes32[](8);
+        for (uint256 i; i < 8; ++i) L[i] = keccak256(abi.encode(seed, i));
+        address who = address(uint160(uint256(keccak256(abi.encode(seed, "w"))) | 1));
+        uint256 id = 1 + (seed % 200);
+        L[k] = _leaf(who, id, phase);
+        (bytes32 root, bytes32[] memory pf) = _tree(L, k);
+        l.setMatchConfig(phase, root); l.setMaxPerWallet(0);
+        vm.deal(who, 1 ether);
+        vm.prank(who, who); l.buyMatched{value: 1 ether}(_ids1(id), _one8(phase), _oneP(pf));
+        assertEq(nft.raw(id), who);
+        _solvent();
+    }
+
     function testFuzz_packing(uint256 id, uint8 cls) public {
         id = bound(id, 1, 10000); cls = uint8(bound(cls, 0, 15));
         uint256 neighbour = id == 10000 ? id - 1 : id + 1;

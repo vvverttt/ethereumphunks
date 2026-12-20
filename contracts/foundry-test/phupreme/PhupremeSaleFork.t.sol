@@ -117,6 +117,45 @@ contract PhupremeSaleForkTest is Test {
         l.buy{value: 1 ether}(_one(notHeld));
     }
 
+    /// Real snapshot (V2 + Philip Intern at block 26,668,657, built by scripts/phupreme/build-holder-snapshot.mjs):
+    /// a real V2 holder buys their matching number in phase 1; a real Philip holder must wait for phase 2.
+    function test_fork_holder_phases_real_snapshot() public {
+        if (!on) return;
+        _upgradeAndLoad();
+        string memory j = vm.readFile("foundry-test/phupreme/data/holder-sample.json");
+        bytes32 root = vm.parseJsonBytes32(j, ".root");
+        address v2h = vm.parseJsonAddress(j, ".v2.holder");
+        uint256 v2id = vm.parseJsonUint(j, ".v2.id");
+        bytes32[] memory v2p = vm.parseJsonBytes32Array(j, ".v2.proof");
+        address ph = vm.parseJsonAddress(j, ".philip.holder");
+        uint256 pid = vm.parseJsonUint(j, ".philip.id");
+        bytes32[] memory pp = vm.parseJsonBytes32Array(j, ".philip.proof");
+
+        vm.prank(OWNER); l.setMatchConfig(1, root);
+        uint256[] memory a = _one(v2id); uint8[] memory ap = new uint8[](1); ap[0] = 1;
+        bytes32[][] memory aproofs = new bytes32[][](1); aproofs[0] = v2p;
+        uint256[] memory b = _one(pid); uint8[] memory bp = new uint8[](1); bp[0] = 2;
+        bytes32[][] memory bproofs = new bytes32[][](1); bproofs[0] = pp;
+
+        vm.deal(v2h, 1 ether); vm.deal(ph, 1 ether);
+        vm.prank(ph, ph); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buyMatched{value: 1 ether}(b, bp, bproofs);                       // Philip phase not open yet
+        vm.prank(ph, ph); vm.expectRevert(PhilipLotteryV67Erc721Sale.NotWhitelisted.selector);
+        l.buy{value: 1 ether}(b);                                             // public closed in phases
+        uint256 g = gasleft();
+        vm.prank(v2h, v2h); uint256 paid = l.buyMatched{value: 1 ether}(a, ap, aproofs);
+        emit log_named_uint("gas: buyMatched 1 (13-step proof)", g - gasleft());
+        assertEq(paid, 0.0167 ether, "normal plain-turtle price, no discount");
+        assertEq(IV67(NFT).ownerOf(v2id), v2h, "V2 holder got their number");
+
+        vm.prank(OWNER); l.setMatchConfig(2, root);
+        vm.prank(ph, ph); l.buyMatched{value: 1 ether}(b, bp, bproofs);
+        assertEq(IV67(NFT).ownerOf(pid), ph, "Philip holder got theirs in phase 2");
+
+        vm.prank(OWNER); l.setMatchConfig(0, root);                          // open to everyone
+        assertGe(LOTTERY.balance, l.totalPendingRefunds() + l.totalCommittedETH(), "solvent");
+    }
+
     function test_fork_buy_50_gas() public {
         if (!on) return;
         _upgradeAndLoad();

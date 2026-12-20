@@ -46,7 +46,7 @@ interface IPullCredit {
  *         packed 64 ids per word) and per-class prices are owner-set. A class can step up its price by
  *         `step` after every `tierSize` sales, at most `maxSteps` times (e.g. 0.0167 -> 0.0267 -> 0.0367).
  *         Proceeds credit the treasury through the existing pull ledger (CARL routing applies as before).
- *         Storage only appends (3 slots taken from __gap[30]). No randomness, so no reroll surface.
+ *         Storage only appends (4 slots taken from __gap[30]). No randomness, so no reroll surface.
  *
  * Original header:
  * @title PhilipLotteryV67Erc721 — CARL routing upgrade
@@ -629,41 +629,8 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
         emit TwinWindowSet(open);
     }
 
-    /// @notice Twin claim: give V2 #id, receive the SPECIFIC v67 #id (its twin). Window-gated (spins OFF).
-    ///         First `freeTwinSwaps` (67) are free, then `twinSwapFee`. The V2 locks in the Vault as 1:1 backing
-    ///         for v67 #id (reclaim = its value + Vault fee). One-of-ones/Special have no twin -> rejected.
-    // Reviewed: nonReentrant; EOA-only. External calls are to our own NFT/Vault (no arbitrary callback) and a
-    // view ownerOf on the owner-set V2 collection. Pool/reserved updated before delivery. Not exploitable.
-    // slither-disable-next-line reentrancy-eth
-    function twinSwap(uint256 tokenId) external payable nonReentrant {
-        if (msg.sender != tx.origin) revert OnlyEOA();
-        if (!twinWindowOpen) revert TwinWindowClosed();
-        if (vault == address(0)) revert VaultNotSet();
-        if (v2Collection == address(0)) revert InvalidAddress();
-        if (IERC721Owner(v2Collection).ownerOf(tokenId) != msg.sender) revert NotV2Owner();
-        if (_poolIndexPlusOne[tokenId] == 0) revert TokenNotInPool();               // must be an available pool token
-        if (nft.hasTrait(tokenId, "Special", "One of One")) revert NotTwinEligible(); // one-of-ones have no twin
-
-        uint256 fee = 0;   // free path keeps fee = 0; only the paid branch below sets it
-        bool allowed = freeTwinAllowed[msg.sender];               // always-free (testing) — never consumes the 67
-        bool isFree = allowed || freeTwinSwaps > 0;
-        if (isFree) { if (!allowed) { unchecked { freeTwinSwaps -= 1; } } }
-        else { fee = twinSwapFee; if (msg.value < fee) revert InvalidPayment(); }
-
-        // take #id out of the random pool so a spin can't also win it, then deliver its twin
-        _removeFromPoolForOwner(tokenId);
-        reserved[tokenId] = true;
-        emit Reserved(tokenId, true);
-
-        uint256 rv = _discountForToken(v2Collection, tokenId);
-        IERC721Min(v2Collection).transferFrom(msg.sender, vault, tokenId);            // V2 -> Vault
-        _deliver(msg.sender, tokenId);                                               // v67 #id -> claimer
-        IVaultBacking(vault).recordBacking(tokenId, v2Collection, tokenId, rv == 0 ? mintPrice : rv);
-
-        if (fee != 0) _creditTreasury(fee);
-        if (msg.value > fee) _refundOrCredit(payable(msg.sender), msg.value - fee);
-        emit TwinClaimed(msg.sender, tokenId, isFree, fee);
-    }
+    // Sale build: twinSwap (lock V2 in the Vault for the matching v67) is removed - the twin window was never
+    // opened. Holder matching is now buyMatched(): snapshot phases, no locks, normal price.
 
     function setMaxPerWallet(uint16 value) external onlyOwner {
         maxPerWallet = value;
@@ -714,6 +681,11 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
         unitValue = weiPerUnit;
         emit UnitValueSet(weiPerUnit);
     }
+    function setCollectionUnits(address collection, uint16 units) external onlyOwner {
+        if (collection == address(0)) revert InvalidAddress();
+        collectionUnits[collection] = units;
+        emit CollectionUnitsSet(collection, units);
+    }
     function setCollectionUnitsBatch(address[] calldata collections, uint16[] calldata units) external onlyOwner {
         if (collections.length != units.length) revert LengthMismatch();
         for (uint256 i; i < collections.length; ++i) {
@@ -724,7 +696,11 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
     }
 
     // ─── Per-token (rare-trait) unit override: specific token IDs worth more. 0 clears -> collection default. ───
-    //     (Sale build: the single-item setCollectionUnits / setTokenUnits were dropped for size; use the batch setters with one item.)
+    function setTokenUnits(address collection, uint256 tokenId, uint16 units) external onlyOwner {
+        if (collection == address(0)) revert InvalidAddress();
+        tokenUnits[collection][tokenId] = units;
+        emit TokenUnitsSet(collection, tokenId, units);
+    }
     function setTokenUnitsBatch(address collection, uint256[] calldata tokenIds, uint16[] calldata units) external onlyOwner {
         if (collection == address(0)) revert InvalidAddress();
         if (tokenIds.length != units.length) revert LengthMismatch();
@@ -1007,7 +983,7 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
     /// @notice tokenId => winner, for prizes the winner's wallet refused at delivery.
     mapping(uint256 => address) public prizeOwedTo;
 
-    // ─── Pick-your-own sale (NEW — consumes 3 slots from the old __gap[30]) ───
+    // ─── Pick-your-own sale (NEW — consumes 4 slots from the old __gap[30]) ───
     struct SaleClass {
         uint96 price;      // price of the first tier
         uint96 step;       // added after every `tierSize` sales of this class
@@ -1016,13 +992,19 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
         uint24 sold;       // ids of this class sold through buy()
     }
     bool public saleOpen;
+    /// @notice 0 = open to everyone (buy). k > 0 = holder phase k: only buyMatched, for snapshot holders
+    ///         of a phase-1..k collection buying the number they matched (V2, Philip, V3, Pepe, Skele, EtherPhunks).
+    uint8 public matchPhase;
     mapping(uint256 => uint256) private _classWords;   // word w holds ids 64w..64w+63, 4 bits each
     mapping(uint256 => SaleClass) public saleClasses;  // class id (1..15) => pricing
+    /// @notice Merkle root of the holder snapshot. Leaf = keccak256(bytes.concat(keccak256(abi.encode(holder, id, phase)))).
+    bytes32 public matchRoot;
 
     event SaleOpenSet(bool open);
     event SaleClassSet(uint256 indexed cls, uint256 price, uint256 step, uint256 tierSize, uint256 maxSteps);
     event ClassWordsSet(uint256 count);
     event Sold(address indexed buyer, uint256 indexed tokenId, uint256 cls, uint256 price);
+    event MatchConfigSet(uint8 phase, bytes32 root);
 
     function classOf(uint256 tokenId) public view returns (uint256) {
         return (_classWords[tokenId >> 6] >> ((tokenId & 63) << 2)) & 0xF;
@@ -1048,7 +1030,36 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
     ///         through many wallets) and at most `maxPerWallet` ids per wallet across all classes
     ///         (shared with lottery mints).
     // slither-disable-next-line reentrancy-no-eth
-    function buy(uint256[] calldata tokenIds) external payable nonReentrant returns (uint256 total) {
+    function buy(uint256[] calldata tokenIds) external payable nonReentrant returns (uint256) {
+        if (matchPhase != 0) revert NotWhitelisted();   // holder phases first
+        return _buy(tokenIds);
+    }
+
+    /// @notice Holder phase: buy the numbers you matched in the snapshot, at the normal price. `phases[i]`
+    ///         is the phase of the collection you matched with for `tokenIds[i]`; it must be open (<= matchPhase).
+    function buyMatched(uint256[] calldata tokenIds, uint8[] calldata phases, bytes32[][] calldata proofs)
+        external payable nonReentrant returns (uint256)
+    {
+        uint256 p = matchPhase;
+        if (tokenIds.length != phases.length || tokenIds.length != proofs.length) revert LengthMismatch();
+        for (uint256 i; i < tokenIds.length; ++i) {
+            bytes32 leaf = keccak256(bytes.concat(keccak256(abi.encode(msg.sender, tokenIds[i], phases[i]))));
+            if (phases[i] == 0 || phases[i] > p || !_verify(proofs[i], leaf)) revert NotWhitelisted();
+        }
+        return _buy(tokenIds);
+    }
+
+    /// @dev Sorted-pair Merkle proof (same as OZ MerkleProof / merkletreejs sortPairs).
+    function _verify(bytes32[] calldata proof, bytes32 leaf) internal view returns (bool) {
+        bytes32 h = leaf;
+        for (uint256 i; i < proof.length; ++i) {
+            bytes32 x = proof[i];
+            h = h < x ? keccak256(abi.encode(h, x)) : keccak256(abi.encode(x, h));
+        }
+        return h == matchRoot;
+    }
+
+    function _buy(uint256[] calldata tokenIds) internal returns (uint256 total) {
         if (msg.sender != tx.origin) revert OnlyEOA();
         if (!saleOpen) revert SaleClosed();
         uint256 n = tokenIds.length;
@@ -1071,6 +1082,13 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
         _creditTreasury(total);
         for (uint256 i; i < n; ++i) nft.transferFromLottery(msg.sender, tokenIds[i]);
         _refundOrCredit(payable(msg.sender), msg.value - total);
+    }
+
+    /// @notice Set the holder phase (0 = everyone) and the snapshot root. Re-snapshot any time by setting a new root.
+    function setMatchConfig(uint8 phase, bytes32 root) external onlyOwner {
+        matchPhase = phase;
+        matchRoot = root;
+        emit MatchConfigSet(phase, root);
     }
 
     function setSaleOpen(bool open) external onlyOwner {
@@ -1096,5 +1114,5 @@ contract PhilipLotteryV67Erc721Sale is OwnableUpgradeable, UUPSUpgradeable, Reen
         emit ClassWordsSet(words.length);
     }
 
-    uint256[27] private __gap;
+    uint256[26] private __gap;
 }
