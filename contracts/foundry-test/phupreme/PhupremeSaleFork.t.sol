@@ -48,7 +48,7 @@ contract PhupremeSaleForkTest is Test {
         emit log_named_uint("gas: setClassWords (all 157 words, one tx)", g - gasleft());
         l.setSaleClass(1, 0.00367 ether, 0.003 ether, 1911, 2);   // Phokemon: 0.00367 / 0.00667 / 0.00967
         l.setSaleClass(3, 0.0167 ether, 0.01 ether, 971, 2);
-        l.setSaleClass(4, 0.067 ether, 0, 0, 0);
+        l.setSaleClass(4, 0.0967 ether, 0, 0, 0);
         l.setSaleOpen(true);
         require(l.maxPerWallet() == 67, "live wallet cap is 67");
         vm.stopPrank();
@@ -93,13 +93,13 @@ contract PhupremeSaleForkTest is Test {
             } else if (o == V66 && notHeld == 0) notHeld = id;
         }
         assertTrue(plain != 0 && one != 0 && reg != 0 && notHeld != 0, "found samples");
-        assertEq(l.priceOf(plain), 0.0167 ether); assertEq(l.priceOf(one), 0.067 ether); assertEq(l.priceOf(reg), 0.00367 ether);
+        assertEq(l.priceOf(plain), 0.0167 ether); assertEq(l.priceOf(one), 0.0967 ether); assertEq(l.priceOf(reg), 0.00367 ether);
         assertEq(l.priceOf(notHeld), 0, "a V66 piece is not for sale until it is moved in");
 
         address buyer = makeAddr("buyer");
         vm.deal(buyer, 10 ether);
         uint256[] memory ids = new uint256[](3); ids[0] = plain; ids[1] = one; ids[2] = reg;
-        uint256 total = 0.0167 ether + 0.067 ether + 0.00367 ether;
+        uint256 total = 0.0167 ether + 0.0967 ether + 0.00367 ether;
         vm.prank(buyer, buyer);
         uint256 g = gasleft();
         uint256 paid = l.buy{value: total + 0.5 ether}(ids);
