@@ -30,15 +30,17 @@ const PHASES = [
   { phase: 1, name: 'CryptoPhunks V2', kind: 'erc721', address: '0xf07468ead8cf26c752c676e43c814fee9c8cf402' },
   { phase: 2, name: 'Philip Intern',   kind: 'erc721', address: '0xa82f3a61f002f83eba7d184c50bb2a8b359ca1ce' },
   { phase: 3, name: 'V3 Phunks',       kind: 'erc721', address: '0xb7d405bee01c70a9577316c1b9c2505f146e8842' },
-  { phase: 4, name: 'PepePhunks',      kind: 'erc721', address: '0xc00ffeb7cf191c3432ede000478901f99fd53633' },
-  { phase: 5, name: 'Skelephunks',     kind: 'erc721', address: '0x7db8cd89308a295bb2d7f809b05db6389e9a6d88' },
+  // PepePhunks: left out for now. To add them later, uncomment with a free phase number (e.g. 8 = after CryptoPunks),
+  // re-run this script and send the new root with setMatchConfig(<current or higher phase>, root). Pieces already sold stay sold.
+  // { phase: 8, name: 'PepePhunks',   kind: 'erc721', address: '0xc00ffeb7cf191c3432ede000478901f99fd53633' },
+  { phase: 4, name: 'Skelephunks',     kind: 'erc721', address: '0x7db8cd89308a295bb2d7f809b05db6389e9a6d88' },
   // Ethscriptions: not on an ERC-721, so the holder list comes from a file: [{ "id": 1, "owner": "0x..." }, ...]
   // made by fetch-etherphunks-holders.mjs (public api.ethscriptions.com, escrowed items credited to the depositor)
-  { phase: 6, name: 'EtherPhunks',     kind: 'file',   file: arg('--etherphunks', path.join(here, '..', '..', 'foundry-test', 'phupreme', 'data', 'etherphunks-holders.json')) },
+  { phase: 5, name: 'EtherPhunks',     kind: 'file',   file: arg('--etherphunks', path.join(here, '..', '..', 'foundry-test', 'phupreme', 'data', 'etherphunks-holders.json')) },
   // Punks: not ERC-721 (punkIndexToAddress). A punk sitting in a wrapper counts for the wrapped token's owner.
-  { phase: 7, name: 'CryptoPunks V1',  kind: 'punks',  address: '0x6ba6f2207e343923ba692e5cae646fb0f566db8d',
+  { phase: 6, name: 'CryptoPunks V1',  kind: 'punks',  address: '0x6ba6f2207e343923ba692e5cae646fb0f566db8d',
     wrappers: ['0x282bdd42f4eb70e7a9d9f40c8fea0825b7f68c5d'] },                  // V1 Cryptopunks (Wrapped)
-  { phase: 8, name: 'CryptoPunks',     kind: 'punks',  address: '0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb',
+  { phase: 7, name: 'CryptoPunks',     kind: 'punks',  address: '0xb47e3cd837ddf8e4c57f05d70ab865de6e193bbb',
     wrappers: ['0xb7f7f6c52f2e2fdb1963eab30438024864c313f6',                     // Wrapped Cryptopunks
                '0x000000000000003607fce1ac9e043a86675c5c2f'] },                  // CryptoPunks 721
 ];
