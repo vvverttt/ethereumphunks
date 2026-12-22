@@ -203,7 +203,22 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
     opacity: .85;
     // more of the collection on show: full strength for most of the cell, fading only at the very end
     mask-image: linear-gradient(to right, #000 75%, transparent);
-    @media (max-width: 1300px) { display: none; }
+    // narrower screens (phones, tablets): no room beside the name, so the pieces sit behind it,
+    // dimmed, from just after the logo to the row's end (Mingo Mart style)
+    @media (max-width: 1300px) {
+      position: absolute;
+      inset: 0 0 0 5rem;
+      align-items: center;
+      z-index: 0;
+      opacity: .3;
+      pointer-events: none;
+      mask-image: linear-gradient(to right, #000 55%, transparent);
+    }
+  }
+  @media (max-width: 1300px) {
+    position: relative;
+    align-self: stretch;
+    .logo, b, .verified { position: relative; z-index: 1; }
   }
   .strip-tile { flex: 0 0 auto; width: 3.6rem; height: 3.6rem; }
 }
