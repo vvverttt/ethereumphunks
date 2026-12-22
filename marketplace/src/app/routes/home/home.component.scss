@@ -277,7 +277,13 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
   box-shadow: .6rem .6rem 0 rgb(var(--button-color));
   margin: 0 .6rem .6rem 0;
 
-  @media (max-width: 1150px) { contain: none; height: 52rem; }
+  // phones and tablets: five rows on show (a row is the 3.8rem art + .8rem above and below),
+  // the rest scroll inside, so the feed doesn't take over the page
+  @media (max-width: 1150px) {
+    contain: none;
+    height: auto;
+    .feed-list { flex: none; height: calc(5 * 5.4rem + 1.8rem); }
+  }
 }
 
 .tabs {
