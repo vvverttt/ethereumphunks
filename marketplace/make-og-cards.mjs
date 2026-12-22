@@ -87,8 +87,11 @@ function card({ frame, headInk, panel, bar, barInk, art, icon, name, url }) {
   html,body{width:1200px;height:630px;overflow:hidden}
   body{background:${frame};position:relative}
   .logo{position:absolute;top:26px;left:60px;height:66px}
+  .labz{position:absolute;top:26px;right:60px;height:66px;display:flex;align-items:center;gap:16px;font-family:'Retro';font-size:26px;letter-spacing:.06em;color:${headInk}}
+  .labz img{height:58px;image-rendering:pixelated;display:block}
   .panel{position:absolute;top:118px;left:60px;width:1080px;height:382px;background:${panel};overflow:hidden;display:flex;justify-content:center;align-items:flex-end}
   .panel .px{width:264px;height:264px;image-rendering:pixelated;display:block;margin:0 -22px;transform:translateY(22px)}
+  .panel .rock{width:168px;height:168px;image-rendering:pixelated;display:block;margin:0 14px 52px}
   .panel .big{height:330px;image-rendering:pixelated;transform:translateY(10px)}
   .bar{position:absolute;left:0;right:0;bottom:0;height:130px;background:${bar};display:flex;align-items:center;gap:26px;padding:0 60px}
   .bar img{width:82px;height:82px;image-rendering:pixelated;display:block}
@@ -96,12 +99,15 @@ function card({ frame, headInk, panel, bar, barInk, art, icon, name, url }) {
   .url{font-family:'Retro';font-size:24px;line-height:1.3;color:${barInk};opacity:.7;letter-spacing:.03em}
   </style></head><body>
   <img class="logo" src="${siteLogo(headInk)}">
+  <div class="labz">DYSTOLABZ<img src="${LABZ}"></div>
   <div class="panel">${art}</div>
   <div class="bar"><img src="${icon}"><div><div class="name">${name.toUpperCase()}</div><div class="url">${url.toUpperCase()}</div></div></div>
   </body></html>`;
 }
 
-const row = srcs => srcs.map(s => `<img class="px" src="${s}">`).join('');
+const row = (srcs, cls = 'px') => srcs.map(s => `<img class="${cls}" src="${s}">`).join('');
+// DystoLabz mark, cut from the original social card (assets/social-card.png).
+const LABZ = asset('images/dystolabz-mark.png', 'image/png');
 const HOST = 'quantumphunks.eth.limo';
 const SITE_ICON = asset('icons/icon-192x192.png', 'image/png');
 const WHITE = '#ffffff', LIME = '#c3ff00', PINK = '#ff04b4', INK = '#0c141a';
@@ -114,7 +120,7 @@ const CARDS = {};
 for (const [slug, c] of Object.entries(COLLECTIONS)) {
   CARDS[slug] = () => card({
     frame: c.accent, headInk: WHITE, panel: c.bg, bar: BAR[slug] || WHITE, barInk: c.bg,
-    art: row(pieces(slug, 5)), icon: collectionIcon(slug), name: c.name, url: `${HOST}/${slug}`,
+    art: row(pieces(slug, 5), slug === 'ethsrocks' ? 'rock' : 'px'), icon: collectionIcon(slug), name: c.name, url: `${HOST}/${slug}`,
   });
 }
 // Light frames take a dark logo.
