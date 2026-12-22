@@ -60,6 +60,8 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
 .seg {
   display: flex;
   gap: .2rem;
+  // phones: the list/grid switch sits at the right end of the heading row (Mingo Mart style)
+  &:not(.periods) { @media (max-width: $mobile) { margin-left: auto; } }
   &.periods {
     margin-left: auto;
     // phones: the periods take their own full-width row from the left, the four sharing it evenly
