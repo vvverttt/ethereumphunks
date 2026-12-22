@@ -59,12 +59,12 @@ export class ImageService {
       return out.buffer;
     }
 
-    const imageResponse = await fetch(url, {
-      cache: 'force-cache',
-      headers: {
-        'Cache-Control': 'max-age=31536000' // 1 year
-      }
-    });
+    // No custom request headers: on the IPFS build unsprited art comes from quantumphunks.com
+    // (imageCdnUrl), and a header like Cache-Control makes that a CORS preflight, which Pages
+    // answers 405 — the fetch fails and the slot keeps loadingphunk.png. A request header never
+    // set how long the response is cached anyway; force-cache plus the server's own
+    // immutable Cache-Control does.
+    const imageResponse = await fetch(url, { cache: 'force-cache' });
     const imageBuffer = await imageResponse.arrayBuffer();
     return imageBuffer;
   }
