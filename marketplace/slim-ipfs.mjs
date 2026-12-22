@@ -35,4 +35,15 @@ for (const rel of ['static/images', 'assets/og', 'assets/images/dystolabz-mark.p
   removed += fs.statSync(p).isDirectory() ? count(p) : 1;
   fs.rmSync(p, { recursive: true, force: true });
 }
-console.log(`slim-ipfs: removed ${removed} files; ${count(BUILD)} files left in ${BUILD}`);
+const left = count(BUILD);
+console.log(`slim-ipfs: removed ${removed} files; ${left} files left in ${BUILD}`);
+
+// Pinata Free allows 500 files for the whole account, so the pin must fit with room to spare.
+// Fail the build rather than hand over a folder that cannot be uploaded.
+const LIMIT = 500, WARN = 450;
+if (left >= LIMIT) {
+  console.error(`slim-ipfs: ${left} files is over Pinata Free's ${LIMIT}-file limit. Do not pin this folder.`);
+  process.exit(1);
+}
+if (left > WARN) console.warn(`slim-ipfs: WARNING ${left} files, close to Pinata Free's ${LIMIT} (account-wide).`);
+else console.log(`slim-ipfs: ${left}/${LIMIT} files, fits Pinata Free (delete the previous pin first).`);
