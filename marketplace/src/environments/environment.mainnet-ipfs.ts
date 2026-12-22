@@ -17,7 +17,12 @@ import { environment as mainnet } from './environment.mainnet';
 export const environment = {
   ...mainnet,
   staticUrl: '',
-  imageCdnUrl: '',
+  // The images that are NOT in a sprite sheet (the ~100 EthsRocks drawings at 700x990 and
+  // the animated pieces, 133 files) load from the Cloudflare Pages copy instead of the pin.
+  // Pinata Free caps an account at 500 files; leaving them out (slim-ipfs.mjs) keeps the
+  // pinned folder well under it. quantumphunks.com serves them with ACAO * and a year's
+  // immutable cache. Sheets, attributes and everything else still come from the pin.
+  imageCdnUrl: 'https://quantumphunks.com',
   // Only this build ships sprite sheets (`build-sprite.mjs` runs after the bundle
   // step), so only this build should go looking for the index. Everywhere else the
   // lookup would 404 on every load and every tile would fall back anyway.

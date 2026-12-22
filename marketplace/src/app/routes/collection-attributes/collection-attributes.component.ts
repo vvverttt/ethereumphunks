@@ -158,6 +158,8 @@ export class CollectionAttributesComponent implements OnInit {
   activeTotalItems   = computed(() => this.showCombined() ? this.combinedTotal() : this.totalItems());
 
   readonly staticUrl = environment.staticUrl;
+  /** Where /static/images/{sha} lives: the image CDN when one is set (the IPFS build), else staticUrl. */
+  private readonly imageBase = (environment as any).imageCdnUrl || environment.staticUrl;
 
 
   tabs = computed<string[]>(() => {
@@ -365,7 +367,7 @@ export class CollectionAttributesComponent implements OnInit {
           if (!typeTraitMap[vi]) typeTraitMap[vi] = { count: 0, examples: [], shas: [] };
           typeTraitMap[vi].count++;
           if (typeTraitMap[vi].examples.length < EXAMPLES) {
-            typeTraitMap[vi].examples.push(`${this.staticUrl}/static/images/${item.sha}`);
+            typeTraitMap[vi].examples.push(`${this.imageBase}/static/images/${item.sha}`);
             typeTraitMap[vi].shas.push(item.sha);
           }
         }
@@ -390,7 +392,7 @@ export class CollectionAttributesComponent implements OnInit {
             if (!sectionMap[k][vi]) sectionMap[k][vi] = { count: 0, examples: [], shas: [] };
             sectionMap[k][vi].count++;
             if (sectionMap[k][vi].examples.length < EXAMPLES) {
-              sectionMap[k][vi].examples.push(`${this.staticUrl}/static/images/${item.sha}`);
+              sectionMap[k][vi].examples.push(`${this.imageBase}/static/images/${item.sha}`);
               sectionMap[k][vi].shas.push(item.sha);
             }
           }
@@ -400,7 +402,7 @@ export class CollectionAttributesComponent implements OnInit {
       if (!attrCountMap[numAttrs]) attrCountMap[numAttrs] = { count: 0, examples: [], shas: [] };
       attrCountMap[numAttrs].count++;
       if (attrCountMap[numAttrs].examples.length < EXAMPLES) {
-        attrCountMap[numAttrs].examples.push(`${this.staticUrl}/static/images/${item.sha}`);
+        attrCountMap[numAttrs].examples.push(`${this.imageBase}/static/images/${item.sha}`);
         attrCountMap[numAttrs].shas.push(item.sha);
       }
     }
@@ -579,18 +581,18 @@ export class CollectionAttributesComponent implements OnInit {
           if (isType) {
             if (!typeTraitMap[vi]) typeTraitMap[vi] = { count: 0, examples: [], shas: [] };
             typeTraitMap[vi].count++;
-            if (typeTraitMap[vi].examples.length < EXAMPLES) { typeTraitMap[vi].examples.push(`${this.staticUrl}/static/images/${item.sha}`); typeTraitMap[vi].shas.push(item.sha); }
+            if (typeTraitMap[vi].examples.length < EXAMPLES) { typeTraitMap[vi].examples.push(`${this.imageBase}/static/images/${item.sha}`); typeTraitMap[vi].shas.push(item.sha); }
           } else {
             if (!sectionMap[k]) sectionMap[k] = {};
             if (!sectionMap[k][vi]) sectionMap[k][vi] = { count: 0, examples: [], shas: [] };
             sectionMap[k][vi].count++;
-            if (sectionMap[k][vi].examples.length < EXAMPLES) { sectionMap[k][vi].examples.push(`${this.staticUrl}/static/images/${item.sha}`); sectionMap[k][vi].shas.push(item.sha); }
+            if (sectionMap[k][vi].examples.length < EXAMPLES) { sectionMap[k][vi].examples.push(`${this.imageBase}/static/images/${item.sha}`); sectionMap[k][vi].shas.push(item.sha); }
           }
         }
       }
       if (!attrCountMap[numAttrs]) attrCountMap[numAttrs] = { count: 0, examples: [], shas: [] };
       attrCountMap[numAttrs].count++;
-      if (attrCountMap[numAttrs].examples.length < EXAMPLES) { attrCountMap[numAttrs].examples.push(`${this.staticUrl}/static/images/${item.sha}`); attrCountMap[numAttrs].shas.push(item.sha); }
+      if (attrCountMap[numAttrs].examples.length < EXAMPLES) { attrCountMap[numAttrs].examples.push(`${this.imageBase}/static/images/${item.sha}`); attrCountMap[numAttrs].shas.push(item.sha); }
     }
 
     const toRow = (name: string, traitType: string, d: { count: number; examples: string[]; shas: string[] }, isType = false) => {

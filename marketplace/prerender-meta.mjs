@@ -21,6 +21,9 @@ const HERE = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z
 const arg = k => { const i = process.argv.indexOf(k); return i === -1 ? null : process.argv[i + 1]; };
 const CONFIG = arg('--config');
 const LAYOUT = arg('--layout');
+// --top: only the stand-alone pages and each collection's landing page (14 files instead of
+// 98), for the IPFS pin, which Pinata Free caps at 500 files. Sub-pages keep the home card.
+const TOP = process.argv.includes('--top');
 if (!(CONFIG || arg('--build')) || !['dir', 'html'].includes(LAYOUT)) {
   console.error('usage: node prerender-meta.mjs (--config <name> | --build <browserDir>) --layout dir|html'); process.exit(1);
 }
@@ -39,7 +42,8 @@ const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, 
 // Content hash in the image URL, so a redrawn card is a new URL and X/Discord fetch it again
 // instead of showing the copy they cached.
 const cardUrl = name => {
-  const file = path.join(BUILD, 'assets', 'og', `${name}.png`);
+  // Hashed from the source copy, so the build may drop its own assets/og (slim-ipfs.mjs).
+  const file = path.join(HERE, 'src', 'assets', 'og', `${name}.png`);
   if (!fs.existsSync(file)) throw new Error(`missing card ${file} (run make-og-cards.mjs)`);
   const v = createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 10);
   return `${CARD_HOST}/assets/og/${name}.png?v=${v}`;
@@ -53,7 +57,7 @@ function setMeta(html, attr, key, value) {
 }
 
 let written = 0;
-for (const r of allRoutes()) {
+for (const r of allRoutes().filter(r => !TOP || !r.path.includes('/'))) {
   const img = cardUrl(r.card);
   const url = `${SITE_URL}/${r.path}`;
   let html = base.replace(/<title>[^<]*<\/title>/, `<title>${esc(r.title)}</title>`);
