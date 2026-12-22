@@ -1451,13 +1451,14 @@ export class DataService {
     const startDate = new Date();
     startDate.setDate(startDate.getDate() - 100000);
 
-    const volume$ = from(supabase.rpc(
-      `get_total_volume${this.suffix}`,
-      { start_date: startDate, end_date: endDate, slug_filter: slug },
-    )).pipe(
-      map((res: any) => ({
-        sales: Number(res?.data?.[0]?.sales ?? 0),
-        volume: Number(res?.data?.[0]?.volume ?? 0),
+    // ERC-721 auction wins (Phunkmas) are not in events, so get_total_volume misses them: add them.
+    const volume$ = from(Promise.all([
+      supabase.rpc(`get_total_volume${this.suffix}`, { start_date: startDate, end_date: endDate, slug_filter: slug }),
+      this.auction721Totals(slug),
+    ])).pipe(
+      map(([res, extra]: [any, { sales: number; volume: number }]) => ({
+        sales: Number(res?.data?.[0]?.sales ?? 0) + extra.sales,
+        volume: Number(res?.data?.[0]?.volume ?? 0) + extra.volume,
       })),
       catchError(() => of({ sales: 0, volume: 0 })),
     );
@@ -1536,7 +1537,8 @@ export class DataService {
         const { data, error } = await supabase.rpc('get_total_volume' + this.suffix,
           { start_date: '1970-01-01T00:00:00Z', end_date: end, slug_filter: slug });
         if (error) throw error;
-        return [slug, Number(data?.[0]?.volume ?? 0)] as const;
+        // plus the ERC-721 auction wins get_total_volume cannot see (Phunkmas)
+        return [slug, Number(data?.[0]?.volume ?? 0) + (await this.auction721Totals(slug)).volume] as const;
       })).then(Object.fromEntries).catch(e => { this.volumesOnce = null; throw e; });
     }
     return this.volumesOnce;
@@ -1554,13 +1556,23 @@ export class DataService {
   }
 
   private async readSalesStats(): Promise<Record<string, SalesStats>> {
-    const { data, error } = await supabase.rpc('sales_per_collection' + this.suffix);
+    const [{ data, error }, auctions] = await Promise.all([
+      supabase.rpc('sales_per_collection' + this.suffix),
+      this.auction721Sales().catch(() => [] as { slug: string; eth: number }[]),
+    ]);
+    let out: Record<string, SalesStats>;
     if (!error && data) {
-      return Object.fromEntries((data as any[]).map(r =>
+      out = Object.fromEntries((data as any[]).map(r =>
         [r.slug, { n: Number(r.sales), volume: Number(r.volume), top: r.top_sale == null ? null : Number(r.top_sale) }]));
+    } else {
+      out = {};
+      for (const sale of await this.readAllSales()) {
+        const st = out[sale.slug] ??= { n: 0, volume: 0, top: null };
+        st.n++; st.volume += sale.eth; st.top = Math.max(st.top ?? 0, sale.eth);
+      }
     }
-    const out: Record<string, SalesStats> = {};
-    for (const sale of await this.readAllSales()) {
+    // ERC-721 auction wins (Phunkmas) are not in events, so neither path above counts them
+    for (const sale of auctions) {
       const st = out[sale.slug] ??= { n: 0, volume: 0, top: null };
       st.n++; st.volume += sale.eth; st.top = Math.max(st.top ?? 0, sale.eth);
     }
@@ -1645,7 +1657,56 @@ export class DataService {
       return true;
     }).slice(0, limit);
     try { localStorage.setItem(key, JSON.stringify(sales)); } catch { /* storage full or blocked */ }
-    return sales;
+    // ERC-721 collections (Phunkmas): their auction wins live in auctions721, not in events. Added
+    // after the cache write on purpose: the cache's newest timestamp decides which events to ask
+    // for next, so it must only ever hold events.
+    if (!isErc721c(slug)) return sales;
+    const wins = (await this.fetchAuction721Events(slug).catch(() => [] as Event[]))
+      .filter((e: any) => e.type === 'AuctionSettled');
+    const ts = (e: any) => Date.parse(e.blockTimestamp) || 0;
+    const have = new Set(sales.map((e: any) => (e.txHash || '') + e.hashId));
+    return [...sales, ...wins.filter((e: any) => !have.has((e.txHash || '') + e.hashId))]
+      .sort((a, b) => ts(b) - ts(a))
+      .slice(0, limit);
+  }
+
+  /**
+   * Every sale won at the ERC-721 auction house, all collections in one read, kept a minute.
+   * They live in auctions721 rather than events, so the database's sale totals
+   * (sales_per_collection, get_total_volume) do not see them; the totals below add these.
+   */
+  private auction721SalesOnce: { at: number; p: Promise<{ slug: string; eth: number }[]> } | null = null;
+  private auction721Sales(): Promise<{ slug: string; eth: number }[]> {
+    if (!this.auction721SalesOnce || Date.now() - this.auction721SalesOnce.at > 60_000) {
+      const slugOf = new Map(Object.entries(ERC721C_CONTRACTS).map(([slug, c]) => [c.toLowerCase(), slug]));
+      const p = (async () => {
+        const { data, error } = await supabase
+          .from('auctions721' + this.suffix)
+          .select('collection,amount,winner,settledTx')
+          .eq('settled', true)
+          .eq('outcome', 'sold')
+          .limit(5000);
+        if (error) throw error;
+        return (data ?? [])
+          .filter((r: any) => r.winner && r.settledTx && slugOf.has(String(r.collection).toLowerCase()))
+          .map((r: any) => ({ slug: slugOf.get(String(r.collection).toLowerCase())!, eth: Number(r.amount ?? 0) / 1e18 }))
+          .filter((s) => s.eth > 0);
+      })();
+      this.auction721SalesOnce = { at: Date.now(), p };
+      p.catch(() => { this.auction721SalesOnce = null; });
+    }
+    return this.auction721SalesOnce.p;
+  }
+
+  /** Sales count and volume (Ξ) of one collection's ERC-721 auction wins; zero when it has none. */
+  private async auction721Totals(slug: string): Promise<{ sales: number; volume: number; top: number | null }> {
+    if (!isErc721c(slug)) return { sales: 0, volume: 0, top: null };
+    const mine = (await this.auction721Sales().catch(() => [])).filter((s) => s.slug === slug);
+    return {
+      sales: mine.length,
+      volume: mine.reduce((a, s) => a + s.eth, 0),
+      top: mine.length ? Math.max(...mine.map((s) => s.eth)) : null,
+    };
   }
 
   private async readAllSales(): Promise<{ slug: string; eth: number; at: number }[]> {

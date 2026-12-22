@@ -11,6 +11,7 @@ import { TokenNumberPipe, tokenNumber } from '@/pipes/token-number.pipe';
 import { filter, tap } from 'rxjs';
 import { EthscriptionService } from '@/services/ethscription.service';
 import { PhunkPreferencesService } from '@/services/phunk-preferences.service';
+import { ThemeService } from '@/services/theme.service';
 
 @Component({
   standalone: true,
@@ -80,6 +81,7 @@ export class BreadcrumbsComponent {
     public location: Location,
     public dataSvc: DataService,
     public preferences: PhunkPreferencesService,
+    private themeSvc: ThemeService,
   ) {
     effect(() => {
       if (!this.phunk()) return;
@@ -137,9 +139,16 @@ export class BreadcrumbsComponent {
 
   /** The collection default, ignoring any Phunk Box override. */
   private saveBgColorDefault(): string {
-    if (this.phunk()?.slug === 'cryptophunksv67') return '#67cdff';
-    const theme = localStorage.getItem('EtherPhunks_theme');
-    return theme === 'light' ? '#FFDF00' : '#C3FF00';
+    return this.collectionBg(this.phunk()?.slug);
+  }
+
+  /**
+   * The colour the collection paints behind its pieces (its --phunk-bg in ThemeService), so
+   * "A" follows the collection: Phunkmas the blue #638596, v67 #67cdff, the rest #c3ff00.
+   */
+  private collectionBg(slug: string | null | undefined): string {
+    const rgb = (slug && this.themeSvc.collectionOverrides[slug]?.['--phunk-bg']) || '195, 255, 0';
+    return '#' + rgb.split(',').map((v) => Number(v.trim()).toString(16).padStart(2, '0')).join('');
   }
 
   t(key: string, params?: Record<string, string | number>): string {
@@ -155,9 +164,7 @@ export class BreadcrumbsComponent {
     // An explicit Phunk Box choice wins over the collection default.
     const picked = this.bgColorControl.value;
     if (picked) return picked;
-    if (phunk?.slug === 'cryptophunksv67') return '#67cdff';
-    const theme = localStorage.getItem('EtherPhunks_theme');
-    return theme === 'light' ? '#FFDF00' : '#C3FF00';
+    return this.collectionBg(phunk?.slug);
   }
 
   /**
@@ -363,7 +370,7 @@ export class BreadcrumbsComponent {
     try {
       if (isAnimatedPng && decodedData) {
         // Animated PNG -> convert to an animated GIF (animates everywhere incl.
-        // iOS Photos, unlike APNG), composited onto the C3FF00 background unless
+        // iOS Photos, unlike APNG), composited onto the collection background unless
         // "transparent" is on. If conversion fails, fall back to the original
         // animated bytes so it never flattens to a still.
         const base64 = decodedData.split(',')[1];
@@ -403,7 +410,7 @@ export class BreadcrumbsComponent {
         ext = 'gif';
       } else if (decodedData) {
         // Any static item (phunk or rock): preserve aspect ratio (no squish or
-        // crop) and place it on the C3FF00 background unless "transparent" is on.
+        // crop) and place it on the collection background unless "transparent" is on.
         const bg = this.transparentCheck.value ? null : this.saveBgColor(phunk);
         blob = await this.aspectCorrectBlob(decodedData, bg);
         ext = 'png';
