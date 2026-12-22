@@ -769,9 +769,11 @@ export class DataService {
         return result;
       }),
       // ERC-721 collections: their auction bids and wins live in the ERC-721 auction house's own
-      // tables (auctionBids721, auctions721), not in events, so All / Bids / Auction / Won add them here.
+      // tables (auctionBids721, auctions721), not in events, so All / Bids / Auction / Won add them here,
+      // and so does AuctionSettled (the sales page asks for it by name), with the wins only.
       switchMap((result: Event[] | undefined) => {
-        const withBids = isBidsFilter || type === 'AuctionBid' || !type || type === 'All' || isWonFilter;
+        const isSettledFilter = (type as string) === 'AuctionSettled';
+        const withBids = isBidsFilter || type === 'AuctionBid' || !type || type === 'All' || isWonFilter || isSettledFilter;
         if (!withBids || !isErc721c(slug)) return of(result as Event[]);
         return from(this.fetchAuction721Events(slug)).pipe(
           map((extra) => {
@@ -781,7 +783,7 @@ export class DataService {
             const wins = new Set(extra.filter((e: any) => e.type === 'AuctionSettled').map(winKey));
             const rows = (result ?? []).filter((e: any) => !(e.type === 'transfer' && wins.has(winKey(e))));
             const bids = extra.filter((e: any) =>
-              isWonFilter ? e.type === 'AuctionSettled' : (isBidsFilter ? e.type === 'AuctionBid' : true));
+              (isWonFilter || isSettledFilter) ? e.type === 'AuctionSettled' : (isBidsFilter ? e.type === 'AuctionBid' : true));
             const ts = (e: any) => new Date(e.blockTimestamp).getTime();
             let keep = bids;
             // All is paged by 48: each page takes the bids that fall in its own time span (the
