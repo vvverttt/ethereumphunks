@@ -87,7 +87,9 @@ fail_on_revert = false
 [profile.carlpool]
 src = 'carlpool/src'
 test = 'carlpool/test'
+script = 'carlpool/script'
 out = 'foundry-out-carlpool'
+fs_permissions = [{ access = "read-write", path = "./carlpool/launch" }]
 libs = ['lib', 'node_modules']
 solc = '0.8.26'
 evm_version = 'cancun'
