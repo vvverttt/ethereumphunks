@@ -69,22 +69,16 @@ function card({ bg, fg, accent, tile, head, tiles, foot }) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${FONTS}
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{width:1200px;height:630px;overflow:hidden}
-  body{background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:42px;font-family:'Jost',sans-serif;position:relative}
-  .brand{position:absolute;top:34px;left:44px;font-family:'Retro';font-size:22px;letter-spacing:.12em;color:${accent}}
-  .host{position:absolute;bottom:34px;right:44px;font-family:'Retro';font-size:18px;letter-spacing:.08em;color:${fg};opacity:.75}
-  .head{display:flex;align-items:center;justify-content:center;max-width:1080px}
-  .wm{max-width:1040px;max-height:118px;width:auto;height:auto}
-  .title{font-family:'Pix';font-size:96px;line-height:1;color:${accent};text-align:center;letter-spacing:.02em}
+  body{background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:56px}
+  .head{display:flex;align-items:center;justify-content:center;max-width:1000px}
+  .wm{max-width:860px;max-height:96px;width:auto;height:auto}
+  .title{font-family:'Pix';font-size:80px;line-height:1.05;color:${accent};text-align:center;letter-spacing:.02em}
   .logo{height:150px;image-rendering:pixelated}
-  .row{display:flex;gap:22px}
-  .row img{width:170px;height:170px;image-rendering:pixelated;background:${tile};display:block}
-  .foot{position:absolute;top:30px;right:44px;font-size:24px;font-weight:600;color:${fg};opacity:.9}
+  .row{display:flex}
+  .row img{width:168px;height:168px;image-rendering:pixelated;background:${tile};display:block}
   </style></head><body>
-  <div class="brand">QUANTUMPHUNKS MARKET</div>
   <div class="head">${head}</div>
   ${tiles.length ? `<div class="row">${tiles.map(s => `<img src="${s}">`).join('')}</div>` : ''}
-  ${foot ? `<div class="foot">${foot}</div>` : ''}
-  <div class="host">quantumphunks.eth.limo</div>
   </body></html>`;
 }
 
@@ -106,7 +100,7 @@ Object.assign(CARDS, {
   }),
   phupreme: () => card({
     bg: '#ffffff', fg: '#111111', accent: PINK, tile: V.tile,
-    head: `<img class="logo" src="${asset('images/phupreme-badge.svg', 'image/svg+xml')}" style="image-rendering:auto;height:170px">`,
+    head: `<img class="logo" src="${asset('images/phupreme-badge.svg', 'image/svg+xml')}" style="image-rendering:auto;height:120px">`,
     tiles: pieces('cryptophunksv67', 5), foot: 'Coming soon',
   }),
   'phleeca-bank': () => card({
