@@ -128,14 +128,9 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   floors = signal<Record<string, number>>({});
   private allTime = signal<Record<string, { n: number; volume: number; top: number | null }>>({});
-  /** every ERC-721 auction win (slug, amount, when): not in the sales stats (they live in auctions721).
+  /** every ERC-721 auction win (slug, amount, when), for the per-period volume (the all-time stats already count them).
    *  One read of the auction table feeds this, the feed, recent sales and past auctions */
   private auctionSold = signal<{ slug: string; value: number; at: number }[]>([]);
-  private auctionTotals = computed(() => {
-    const out: Record<string, { n: number; volume: number }> = {};
-    for (const w of this.auctionSold()) { const t = out[w.slug] ??= { n: 0, volume: 0 }; t.n++; t.volume += w.value; }
-    return out;
-  });
   /** the latest auction wins and auction bids, with pictures, for the feed and recent sales */
   private auctionWins = signal<MarketEvent[]>([]);
   private auctionBids = signal<MarketEvent[]>([]);
@@ -178,9 +173,9 @@ export class HomeComponent implements OnInit, OnDestroy {
 
     private bySlug = computed(() => new Map(this.collections().map((c) => [c.slug, c])));
 
-  /** the table: one row per collection, biggest all-time volume first, then in numbering order */
+  /** the table: one row per collection, highest floor first, then in numbering order */
   rows = computed<Row[]>(() => {
-    const floors = this.floors(), stats = this.allTime(), wins = this.auctionTotals();
+    const floors = this.floors(), stats = this.allTime();
     const p = this.period();
     const since = p === 'all' ? 0 : Date.now() - PERIOD_MS[p];
     const recent = p === 'all' ? [] : [...this.monthSales(), ...this.auctionSold()].filter((s) => s.at >= since);
@@ -192,11 +187,12 @@ export class HomeComponent implements OnInit, OnDestroy {
           return { c, floor: floors[c.slug] ?? null, volume: mine.reduce((v, s) => v + s.value, 0),
             sales: mine.length, supply: c.supply ?? null };
         }
+        // the all-time stats already hold the ERC-721 auction wins (DataService.readSalesStats adds them)
         return { c, floor: floors[c.slug] ?? null,
-          volume: (stats[c.slug]?.volume ?? 0) + (wins[c.slug]?.volume ?? 0),
-          sales: (stats[c.slug]?.n ?? 0) + (wins[c.slug]?.n ?? 0), supply: c.supply ?? null };
+          volume: stats[c.slug]?.volume ?? 0, sales: stats[c.slug]?.n ?? 0, supply: c.supply ?? null };
       })
-      .sort((a, b) => b.volume - a.volume || order.get(a.c.slug)! - order.get(b.c.slug)!);
+      // highest floor first; collections with nothing listed after them, in numbering order
+      .sort((a, b) => (b.floor ?? -1) - (a.floor ?? -1) || order.get(a.c.slug)! - order.get(b.c.slug)!);
   });
 
   private poll?: ReturnType<typeof setTimeout>;
