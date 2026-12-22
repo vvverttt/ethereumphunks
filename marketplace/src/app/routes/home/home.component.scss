@@ -78,7 +78,19 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
 }
 
 // ------------------------------------------------------------------ featured
-.featured { overflow: hidden; }
+.featured {
+  overflow: hidden;
+  // touch screens (iPhone, iPad): the strip swipes sideways, one card at a time
+  @media (hover: none), (pointer: coarse) {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+    .feature { scroll-snap-align: start; }
+  }
+}
 
 // the rotating row: slides one card left, then the first card moves to the end
 .featured-track {

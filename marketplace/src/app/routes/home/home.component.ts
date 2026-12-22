@@ -154,6 +154,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   /** where the rotating strip starts: bumped by one each turn, so the first card moves to the end */
   private featStart = signal(0);
   featPaused = false;
+  /** a finger touched the strip (phone, iPad): it is swiped by hand from then on, so it stops sliding */
+  featTouched = false;
   private featTimer?: ReturnType<typeof setInterval>;
 
   private hidden = computed(() => new Set([...ALWAYS_HIDDEN, ...(this.config()?.hiddenSlugs || [])]));
@@ -457,7 +459,8 @@ export class HomeComponent implements OnInit, OnDestroy {
   private rotateFeatured() {
     const el = this.featuredTrack()?.nativeElement;
     const first = el?.firstElementChild as HTMLElement | null;
-    if (!el || !first || this.featPaused || document.visibilityState !== 'visible') return;
+    if (!el || !first || this.featPaused || this.featTouched || document.visibilityState !== 'visible') return;
+    if ((el.parentElement?.scrollLeft ?? 0) > 0) return;   // swiped along: leave it where it is
     if (el.scrollWidth <= (el.parentElement?.clientWidth ?? 0) + 1) return;
     const step = first.offsetWidth + (parseFloat(getComputedStyle(el).columnGap) || 0);
     el.style.transition = 'transform .7s cubic-bezier(.65, 0, .35, 1)';
