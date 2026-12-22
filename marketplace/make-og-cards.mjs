@@ -78,7 +78,7 @@ function card({ bg, fg, accent, tile, head, tiles, foot }) {
   .logo{height:150px;image-rendering:pixelated}
   .row{display:flex;gap:22px}
   .row img{width:170px;height:170px;image-rendering:pixelated;background:${tile};display:block}
-  .foot{position:absolute;bottom:34px;left:44px;font-size:24px;font-weight:600;color:${fg};opacity:.9}
+  .foot{position:absolute;top:30px;right:44px;font-size:24px;font-weight:600;color:${fg};opacity:.9}
   </style></head><body>
   <div class="brand">QUANTUMPHUNKS MARKET</div>
   <div class="head">${head}</div>
