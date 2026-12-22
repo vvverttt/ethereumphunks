@@ -94,20 +94,28 @@ function card({ frame, headInk, smile, logo, panel, bar, barInk, art, icon, name
   .panel{position:absolute;top:118px;left:60px;width:1080px;height:382px;background:${panel};overflow:hidden;display:flex;justify-content:center;align-items:flex-end}
   .panel .px{width:264px;height:264px;image-rendering:pixelated;display:block;margin:0 -22px;transform:translateY(22px)}
   .panel .sm{width:192px;height:192px;image-rendering:pixelated;display:block;margin:0 -20px;transform:translateY(14px)}
-  .panel .rock{width:168px;height:168px;image-rendering:pixelated;display:block;margin:0 14px 52px}
+  .panel .rock{height:250px;width:auto;display:block;margin:0 10px 30px}
+  .panel img{object-fit:contain}
+  .panel .sm.drawn{width:150px;height:200px;margin:0 6px;transform:translateY(4px)}
+  img.drawn{image-rendering:auto}
   .panel .big{height:330px;image-rendering:pixelated;transform:translateY(10px)}
   .bar{position:absolute;left:0;right:0;bottom:0;height:130px;background:${bar};display:flex;align-items:center;gap:26px;padding:0 60px}
-  .bar img{width:82px;height:82px;image-rendering:pixelated;display:block}
+  .bar img{width:82px;height:82px;image-rendering:pixelated;object-fit:contain;display:block}
   .name{font-family:'Retro';font-size:40px;line-height:1.1;color:${barInk};letter-spacing:.02em}
   .url{font-family:'Retro';font-size:24px;line-height:1.3;color:${barInk};opacity:.7;letter-spacing:.03em}
   </style></head><body>
   ${lockup(logo)}
   <div class="panel">${art}</div>
-  <div class="bar"><img src="${icon}"><div><div class="name">${name.toUpperCase()}</div><div class="url">${url.toUpperCase()}</div></div></div>
+  <div class="bar">${tag(icon, 'icon')}<div><div class="name">${name.toUpperCase()}</div><div class="url">${url.toUpperCase()}</div></div></div>
   </body></html>`;
 }
 
-const row = (srcs, cls = 'px') => srcs.map(s => `<img class="${cls}" src="${s}">`).join('');
+// Most art is 24×24 pixel art (scaled up hard-edged); EthsRocks are 700×990 drawings, which
+// keep their own shape and smooth scaling.
+const isDrawing = src => src.startsWith('data:image/png;base64,')
+  && Buffer.from(src.slice(22, 22 + 32), 'base64').readUInt32BE(16) > 64;
+const tag = (src, cls) => `<img class="${cls}${isDrawing(src) ? ' drawn' : ''}" src="${src}">`;
+const row = (srcs, cls = 'px') => srcs.map(s => tag(s, cls)).join('');
 // DystoLabz mark, cut from the original social card (assets/social-card.png).
 const LABZ = asset('images/dystolabz-mark.png', 'image/png');  // DystoLabz D, frame 0 of phunk-animated.png
 const HOST = 'quantumphunks.eth.limo';
