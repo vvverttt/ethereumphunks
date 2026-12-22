@@ -63,13 +63,16 @@ function collectionIcon(slug) {
   return `data:image/${path.extname(file).slice(1)};base64,${b64(file)}`;
 }
 
-/** The QuantumPhunks Market lockup, every colour in it set to `ink`. */
-function siteLogo(ink) {
+/**
+ * The QuantumPhunks Market lockup exactly as the site header uses it (smiley, wordmark,
+ * divider), in two colours like the themed header: wordmark and divider in `ink`, smiley in
+ * `smile`. Only the empty space the header keeps after the divider is trimmed.
+ */
+function siteLogo(ink, smile) {
   const svg = fs.readFileSync(path.join(SRC, 'assets/quantumphunks-logo.svg'), 'utf8')
-    .replace(/fill="#[0-9a-fA-F]{3,8}"/g, `fill="${ink}"`)
-    // The lockup ends in a divider (x 147–149) for the header's second mark; the card has none.
-    .replace(/viewBox="0 0 184 42.067"/, 'viewBox="0 0 146 42.067"').replace(/width="184px"/, 'width="146px"')
-    .replace(/<style[\s\S]*?<\/style>/, m => m.replace('.st0{display:none;}', '.st0{display:none;}path{fill:' + ink + '}'));
+    .replace(/fill="#FFFFFF"/gi, `fill="${ink}"`)
+    .replace(/fill="#FF04B4"/gi, `fill="${smile}"`)
+    .replace(/viewBox="0 0 184 42.067"/, 'viewBox="0 0 150 42.067"').replace(/width="184px"/, 'width="150px"');
   return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
 }
 
@@ -81,14 +84,13 @@ function siteLogo(ink) {
  *   panel            colour behind the characters
  *   bar / barInk     bottom strip and its text
  */
-function card({ frame, headInk, panel, bar, barInk, art, icon, name, url }) {
+function card({ frame, headInk, smile, panel, bar, barInk, art, icon, name, url }) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${FONTS}
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{width:1200px;height:630px;overflow:hidden}
   body{background:${frame};position:relative}
-  .logo{position:absolute;top:26px;left:60px;height:66px}
-  .labz{position:absolute;top:26px;right:60px;height:66px;display:flex;align-items:center;gap:16px;font-family:'Retro';font-size:26px;letter-spacing:.06em;color:${headInk}}
-  .labz img{height:58px;image-rendering:pixelated;display:block}
+  .logo{position:absolute;top:24px;left:60px;height:70px}
+  .labz{position:absolute;top:26px;right:60px;height:66px;image-rendering:pixelated;display:block}
   .panel{position:absolute;top:118px;left:60px;width:1080px;height:382px;background:${panel};overflow:hidden;display:flex;justify-content:center;align-items:flex-end}
   .panel .px{width:264px;height:264px;image-rendering:pixelated;display:block;margin:0 -22px;transform:translateY(22px)}
   .panel .rock{width:168px;height:168px;image-rendering:pixelated;display:block;margin:0 14px 52px}
@@ -98,8 +100,8 @@ function card({ frame, headInk, panel, bar, barInk, art, icon, name, url }) {
   .name{font-family:'Retro';font-size:40px;line-height:1.1;color:${barInk};letter-spacing:.02em}
   .url{font-family:'Retro';font-size:24px;line-height:1.3;color:${barInk};opacity:.7;letter-spacing:.03em}
   </style></head><body>
-  <img class="logo" src="${siteLogo(headInk)}">
-  <div class="labz">DYSTOLABZ<img src="${LABZ}"></div>
+  <img class="logo" src="${siteLogo(headInk, smile || (frame.toLowerCase() === PINK ? LIME : PINK))}">
+  <img class="labz" src="${LABZ}">
   <div class="panel">${art}</div>
   <div class="bar"><img src="${icon}"><div><div class="name">${name.toUpperCase()}</div><div class="url">${url.toUpperCase()}</div></div></div>
   </body></html>`;
