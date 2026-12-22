@@ -42,91 +42,121 @@ const POOLS = JSON.parse(fs.readFileSync(poolFile, 'utf8')).collections;
 const b64 = f => fs.readFileSync(f).toString('base64');
 const font = (family, file, fmt) =>
   `@font-face{font-family:'${family}';src:url(data:font/${fmt};base64,${b64(path.join(SRC, 'assets/fonts', file))}) format('${fmt === 'ttf' ? 'truetype' : 'woff2'}');}`;
-const FONTS = font('Pix', '04B_30__.TTF', 'ttf') + font('Retro', 'retro-computer.woff2', 'woff2') + font('Jost', 'jost.woff2', 'woff2');
+const FONTS = font('Retro', 'retro-computer.woff2', 'woff2');
 
 /** n pieces from a collection's preview pool, spread across it so they differ. */
-function pieces(slug, n) {
+function pieces(slug, n, offset = 0) {
   const pool = (POOLS[slug]?.previews || []).filter(p => fs.existsSync(path.join(CACHE, `${p.sha}.png`)));
   if (!pool.length) return [];
   const step = pool.length / n;
-  return Array.from({ length: Math.min(n, pool.length) }, (_, i) => pool[Math.floor(i * step)])
+  return Array.from({ length: Math.min(n, pool.length) }, (_, i) => pool[(Math.floor(i * step) + offset) % pool.length])
     .map(p => `data:image/png;base64,${b64(path.join(CACHE, `${p.sha}.png`))}`);
-}
-
-function wordmark(slug, colour) {
-  const svg = fs.readFileSync(path.join(SRC, 'assets/wordmarks', `${slug}.svg`), 'utf8')
-    .replace(/fill="#[0-9a-fA-F]{3,8}"/g, `fill="${colour}"`);
-  return `<img class="wm" src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}">`;
 }
 
 const asset = (rel, mime) => `data:${mime};base64,${b64(path.join(SRC, 'assets', rel))}`;
 
+/** The collection's own logo, as bundled by the last build. */
+function collectionIcon(slug) {
+  const rel = POOLS[slug]?.image;
+  const file = rel && path.join(path.dirname(path.dirname(poolFile)), rel);
+  if (!file || !fs.existsSync(file)) return asset('icons/icon-192x192.png', 'image/png');
+  return `data:image/${path.extname(file).slice(1)};base64,${b64(file)}`;
+}
+
+/** The QuantumPhunks Market lockup, every colour in it set to `ink`. */
+function siteLogo(ink) {
+  const svg = fs.readFileSync(path.join(SRC, 'assets/quantumphunks-logo.svg'), 'utf8')
+    .replace(/fill="#[0-9a-fA-F]{3,8}"/g, `fill="${ink}"`)
+    // The lockup ends in a divider (x 147–149) for the header's second mark; the card has none.
+    .replace(/viewBox="0 0 184 42.067"/, 'viewBox="0 0 146 42.067"').replace(/width="184px"/, 'width="146px"')
+    .replace(/<style[\s\S]*?<\/style>/, m => m.replace('.st0{display:none;}', '.st0{display:none;}path{fill:' + ink + '}'));
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+}
+
 /**
- * One card. `head` is the big element (wordmark, logo or pixel title), `tiles` the pixel art
- * row, `tile` the square behind each piece.
+ * One card, laid out like a marketplace share card: a coloured frame with the site logo on
+ * top, a panel of characters standing side by side (cropped at the waist line), and a bar
+ * along the bottom with the collection icon, its name and the link.
+ *   frame / headInk  outer colour and the logo on it
+ *   panel            colour behind the characters
+ *   bar / barInk     bottom strip and its text
  */
-function card({ bg, fg, accent, tile, head, tiles, foot }) {
+function card({ frame, headInk, panel, bar, barInk, art, icon, name, url }) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${FONTS}
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{width:1200px;height:630px;overflow:hidden}
-  body{background:${bg};color:${fg};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:56px}
-  .head{display:flex;align-items:center;justify-content:center;max-width:1000px}
-  .wm{max-width:860px;max-height:96px;width:auto;height:auto}
-  .title{font-family:'Pix';font-size:80px;line-height:1.05;color:${accent};text-align:center;letter-spacing:.02em}
-  .logo{height:150px;image-rendering:pixelated}
-  .row{display:flex}
-  .row img{width:168px;height:168px;image-rendering:pixelated;background:${tile};display:block}
+  body{background:${frame};position:relative}
+  .logo{position:absolute;top:26px;left:60px;height:66px}
+  .panel{position:absolute;top:118px;left:60px;width:1080px;height:382px;background:${panel};overflow:hidden;display:flex;justify-content:center;align-items:flex-end}
+  .panel .px{width:264px;height:264px;image-rendering:pixelated;display:block;margin:0 -22px;transform:translateY(22px)}
+  .panel .big{height:330px;image-rendering:pixelated;transform:translateY(10px)}
+  .bar{position:absolute;left:0;right:0;bottom:0;height:130px;background:${bar};display:flex;align-items:center;gap:26px;padding:0 60px}
+  .bar img{width:82px;height:82px;image-rendering:pixelated;display:block}
+  .name{font-family:'Retro';font-size:40px;line-height:1.1;color:${barInk};letter-spacing:.02em}
+  .url{font-family:'Retro';font-size:24px;line-height:1.3;color:${barInk};opacity:.7;letter-spacing:.03em}
   </style></head><body>
-  <div class="head">${head}</div>
-  ${tiles.length ? `<div class="row">${tiles.map(s => `<img src="${s}">`).join('')}</div>` : ''}
+  <img class="logo" src="${siteLogo(headInk)}">
+  <div class="panel">${art}</div>
+  <div class="bar"><img src="${icon}"><div><div class="name">${name.toUpperCase()}</div><div class="url">${url.toUpperCase()}</div></div></div>
   </body></html>`;
 }
 
-const pix = t => `<div class="title">${t}</div>`;
-const LIME = '#c3ff00', PINK = '#ff04b4';
+const row = srcs => srcs.map(s => `<img class="px" src="${s}">`).join('');
+const HOST = 'quantumphunks.eth.limo';
+const SITE_ICON = asset('icons/icon-192x192.png', 'image/png');
+const WHITE = '#ffffff', LIME = '#c3ff00', PINK = '#ff04b4', INK = '#0c141a';
+const mix = ['cryptophunksv67', 'missing-phunks', 'dysto-phunks', 'phikings', 'phunklloween', 'phunksmas'];
+
+// Bar colour per collection: white, except where the theme has a brighter partner.
+const BAR = { 'dysto-phunks': LIME };
 
 const CARDS = {};
 for (const [slug, c] of Object.entries(COLLECTIONS)) {
   CARDS[slug] = () => card({
-    bg: c.bg, fg: '#ffffff', accent: c.accent, tile: c.tile,
-    head: wordmark(slug, c.accent), tiles: pieces(slug, 5), foot: 'Buy · Sell · Bid',
+    frame: c.accent, headInk: WHITE, panel: c.bg, bar: BAR[slug] || WHITE, barInk: c.bg,
+    art: row(pieces(slug, 5)), icon: collectionIcon(slug), name: c.name, url: `${HOST}/${slug}`,
   });
 }
-const P = COLLECTIONS.phunksmas, V = COLLECTIONS.cryptophunksv67;
+// Light frames take a dark logo.
+CARDS.cryptophunksv67 = () => card({
+  frame: '#67cdff', headInk: INK, panel: INK, bar: WHITE, barInk: INK,
+  art: row(pieces('cryptophunksv67', 5)), icon: collectionIcon('cryptophunksv67'), name: 'QuantumPhunks', url: `${HOST}/cryptophunksv67`,
+});
+const P = COLLECTIONS.phunksmas;
 Object.assign(CARDS, {
+  home: () => card({
+    frame: PINK, headInk: WHITE, panel: LIME, bar: WHITE, barInk: PINK,
+    art: row(mix.slice(0, 5).map((s, i) => pieces(s, 5)[i]).filter(Boolean)), icon: SITE_ICON, name: 'QuantumPhunks Market', url: HOST,
+  }),
   auction: () => card({
-    bg: P.accent, fg: '#ffffff', accent: '#ffffff', tile: P.tile,
-    head: pix('AUCTION HOUSE'), tiles: pieces('phunksmas', 5), foot: 'Phunkmas · live now · bid on-chain',
+    frame: P.accent, headInk: WHITE, panel: P.bg, bar: WHITE, barInk: P.accent,
+    art: row(pieces('phunksmas', 5)), icon: collectionIcon('phunksmas'), name: 'Auction House', url: `${HOST}/auction`,
   }),
   phupreme: () => card({
-    bg: '#ffffff', fg: '#111111', accent: PINK, tile: V.tile,
-    head: `<img class="logo" src="${asset('images/phupreme-badge.svg', 'image/svg+xml')}" style="image-rendering:auto;height:120px">`,
-    tiles: pieces('cryptophunksv67', 5), foot: 'Coming soon',
+    frame: PINK, headInk: WHITE, panel: WHITE, bar: LIME, barInk: INK,
+    art: row(pieces('cryptophunksv67', 5, 3)), icon: asset('images/phupreme-badge.svg', 'image/svg+xml'), name: 'Phupreme', url: `${HOST}/phupreme`,
   }),
   'phleeca-bank': () => card({
-    bg: '#0b1f3a', fg: '#ffffff', accent: LIME, tile: V.tile,
-    head: pix('PHLEECA BANK'), tiles: pieces('cryptophunksv67', 5), foot: 'Your holdings, at the ATM',
+    frame: LIME, headInk: INK, panel: '#0b1f3a', bar: WHITE, barInk: '#0b1f3a',
+    art: row(pieces('cryptophunksv67', 5, 7)), icon: SITE_ICON, name: 'Phleeca Bank', url: `${HOST}/phleeca-bank`,
   }),
   'phederal-reserve': () => card({
-    bg: '#0b1f3a', fg: '#ffffff', accent: '#ffd84d', tile: V.tile,
-    head: pix('PHEDERAL<br>RESERVE'), tiles: pieces('cryptophunksv67', 5), foot: 'Holder stats',
+    frame: '#ffd84d', headInk: INK, panel: '#0b1f3a', bar: WHITE, barInk: '#0b1f3a',
+    art: row(pieces('cryptophunksv67', 5, 11)), icon: SITE_ICON, name: 'The Phederal Reserve', url: `${HOST}/phederal-reserve`,
   }),
   'shell-archive': () => card({
-    bg: '#2e9e3f', fg: '#ffffff', accent: '#a6e22e', tile: '#1d6b29',
-    head: `<img class="logo" src="${asset('images/shell-archive-turtle.gif', 'image/gif')}" style="height:180px;margin-right:36px">${pix('SHELL<br>ARCHIVE')}`,
-    tiles: [], foot: 'The references behind QuantumPhunks',
+    frame: '#a6e22e', headInk: INK, panel: '#2e9e3f', bar: WHITE, barInk: '#1d6b29',
+    art: `<img class="big" src="${asset('images/shell-archive-turtle.gif', 'image/gif')}">`,
+    icon: SITE_ICON, name: 'The Shell Archive', url: `${HOST}/shell-archive`,
   }),
   about: () => card({
-    bg: LIME, fg: '#111111', accent: PINK, tile: V.tile,
-    head: pix('DYSTOLABZ'),
-    tiles: ['cryptophunksv67', 'missing-phunks', 'dysto-phunks', 'phikings', 'phunklloween', 'phunksmas']
-      .map(s => pieces(s, 1)[0]).filter(Boolean),
-    foot: 'About us',
+    frame: PINK, headInk: WHITE, panel: LIME, bar: WHITE, barInk: PINK,
+    art: row(mix.slice(1).map(s => pieces(s, 1)[0]).filter(Boolean)), icon: SITE_ICON, name: 'About DystoLabz', url: `${HOST}/about`,
   }),
 });
 
 // Every card a page or collection points at must exist.
-for (const p of PAGES) if (p.card !== 'home' && !CARDS[p.card]) { console.error(`no card for ${p.card}`); process.exit(1); }
+for (const p of PAGES) if (!CARDS[p.card]) { console.error(`no card for ${p.card}`); process.exit(1); }
 
 const want = process.argv.slice(2);
 const names = want.length ? want : Object.keys(CARDS);

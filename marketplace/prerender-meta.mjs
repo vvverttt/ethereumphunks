@@ -44,7 +44,6 @@ const cardUrl = name => {
   const v = createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 10);
   return `${CARD_HOST}/assets/og/${name}.png?v=${v}`;
 };
-const homeCard = base.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
 
 /** Replace the content of one existing tag; fail loudly if index.html no longer has it. */
 function setMeta(html, attr, key, value) {
@@ -55,7 +54,7 @@ function setMeta(html, attr, key, value) {
 
 let written = 0;
 for (const r of allRoutes()) {
-  const img = r.card === 'home' ? homeCard : cardUrl(r.card);
+  const img = cardUrl(r.card);
   const url = `${SITE_URL}/${r.path}`;
   let html = base.replace(/<title>[^<]*<\/title>/, `<title>${esc(r.title)}</title>`);
   html = setMeta(html, 'name', 'description', r.desc);
@@ -75,4 +74,10 @@ for (const r of allRoutes()) {
   fs.writeFileSync(out, html);
   written++;
 }
+// The homepage itself (plain quantumphunks.eth.limo) gets the home card the same way.
+let home = base;
+for (const k of ['og:image', 'og:image:secure_url']) home = setMeta(home, 'property', k, cardUrl('home'));
+home = setMeta(home, 'name', 'twitter:image', cardUrl('home'));
+fs.writeFileSync(INDEX, home);
+
 console.log(`link previews: ${written} routes written (${LAYOUT} layout) in ${BUILD}`);
