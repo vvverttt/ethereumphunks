@@ -64,16 +64,15 @@ function collectionIcon(slug) {
 }
 
 /**
- * The QuantumPhunks Market lockup exactly as the site header uses it (smiley, wordmark,
- * divider), in two colours like the themed header: wordmark and divider in `ink`, smiley in
- * `smile`. Only the empty space the header keeps after the divider is trimmed.
+ * The header logo exactly as the site draws it (header.component.html / .scss): the
+ * collection's own lockup SVG (assets/etherphunks-logo-<slug>.svg, or the QuantumPhunks one)
+ * with the DystoLabz D (first frame of phunk-animated.png) right after the divider. Each lockup
+ * is coloured for its collection's header colour (--base-color), so the card frame uses that.
  */
-function siteLogo(ink, smile) {
-  const svg = fs.readFileSync(path.join(SRC, 'assets/quantumphunks-logo.svg'), 'utf8')
-    .replace(/fill="#FFFFFF"/gi, `fill="${ink}"`)
-    .replace(/fill="#FF04B4"/gi, `fill="${smile}"`)
-    .replace(/viewBox="0 0 184 42.067"/, 'viewBox="0 0 150 42.067"').replace(/width="184px"/, 'width="150px"');
-  return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+function lockup(slug) {
+  const own = slug && fs.existsSync(path.join(SRC, `assets/etherphunks-logo-${slug}.svg`));
+  const logo = asset(own ? `etherphunks-logo-${slug}.svg` : 'quantumphunks-logo.svg', 'image/svg+xml');
+  return `<div class="lockup"><img class="lw" src="${logo}"><img class="ld" src="${LABZ}"></div>`;
 }
 
 /**
@@ -84,15 +83,17 @@ function siteLogo(ink, smile) {
  *   panel            colour behind the characters
  *   bar / barInk     bottom strip and its text
  */
-function card({ frame, headInk, smile, panel, bar, barInk, art, icon, name, url }) {
+function card({ frame, headInk, smile, logo, panel, bar, barInk, art, icon, name, url }) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${FONTS}
   *{margin:0;padding:0;box-sizing:border-box}
   html,body{width:1200px;height:630px;overflow:hidden}
   body{background:${frame};position:relative}
-  .logo{position:absolute;top:24px;left:60px;height:70px}
-  .labz{position:absolute;top:26px;right:60px;height:66px;image-rendering:pixelated;display:block}
+  .lockup{position:absolute;top:22px;left:60px;height:76px;width:360px}
+  .lockup .lw{position:absolute;left:0;top:0;height:76px;width:auto;display:block}
+  .lockup .ld{position:absolute;left:276px;top:2px;height:50px;image-rendering:pixelated;display:block}
   .panel{position:absolute;top:118px;left:60px;width:1080px;height:382px;background:${panel};overflow:hidden;display:flex;justify-content:center;align-items:flex-end}
   .panel .px{width:264px;height:264px;image-rendering:pixelated;display:block;margin:0 -22px;transform:translateY(22px)}
+  .panel .sm{width:192px;height:192px;image-rendering:pixelated;display:block;margin:0 -20px;transform:translateY(14px)}
   .panel .rock{width:168px;height:168px;image-rendering:pixelated;display:block;margin:0 14px 52px}
   .panel .big{height:330px;image-rendering:pixelated;transform:translateY(10px)}
   .bar{position:absolute;left:0;right:0;bottom:0;height:130px;background:${bar};display:flex;align-items:center;gap:26px;padding:0 60px}
@@ -100,8 +101,7 @@ function card({ frame, headInk, smile, panel, bar, barInk, art, icon, name, url 
   .name{font-family:'Retro';font-size:40px;line-height:1.1;color:${barInk};letter-spacing:.02em}
   .url{font-family:'Retro';font-size:24px;line-height:1.3;color:${barInk};opacity:.7;letter-spacing:.03em}
   </style></head><body>
-  <img class="logo" src="${siteLogo(headInk, smile || (frame.toLowerCase() === PINK ? LIME : PINK))}">
-  <img class="labz" src="${LABZ}">
+  ${lockup(logo)}
   <div class="panel">${art}</div>
   <div class="bar"><img src="${icon}"><div><div class="name">${name.toUpperCase()}</div><div class="url">${url.toUpperCase()}</div></div></div>
   </body></html>`;
@@ -109,20 +109,24 @@ function card({ frame, headInk, smile, panel, bar, barInk, art, icon, name, url 
 
 const row = (srcs, cls = 'px') => srcs.map(s => `<img class="${cls}" src="${s}">`).join('');
 // DystoLabz mark, cut from the original social card (assets/social-card.png).
-const LABZ = asset('images/dystolabz-mark.png', 'image/png');
+const LABZ = asset('images/dystolabz-mark.png', 'image/png');  // DystoLabz D, frame 0 of phunk-animated.png
 const HOST = 'quantumphunks.eth.limo';
 const SITE_ICON = asset('icons/icon-192x192.png', 'image/png');
 const WHITE = '#ffffff', LIME = '#c3ff00', PINK = '#ff04b4', INK = '#0c141a';
+// Every collection on the site, for the home card.
+const ALL = ['cryptophunksv67', 'missing-phunks', 'dysto-phunks', 'ethsrocks', 'phikings', 'phunklloween', 'phunksmas'];
 const mix = ['cryptophunksv67', 'missing-phunks', 'dysto-phunks', 'phikings', 'phunklloween', 'phunksmas'];
 
-// Bar colour per collection: white, except where the theme has a brighter partner.
-const BAR = { 'dysto-phunks': LIME };
+// The header colour behind the logo on the site (--base-color; lime unless the collection sets
+// its own), which is what each collection's lockup is coloured for.
+const HEADER = { cryptophunksv67: '#67cdff', phunksmas: '#638596' };
+const SITE_HEADER = HEADER.cryptophunksv67;  // pages and the homepage sit in the default (v67) theme
 
 const CARDS = {};
 for (const [slug, c] of Object.entries(COLLECTIONS)) {
   CARDS[slug] = () => card({
-    frame: c.accent, headInk: WHITE, panel: c.bg, bar: BAR[slug] || WHITE, barInk: c.bg,
-    art: row(pieces(slug, 5), slug === 'ethsrocks' ? 'rock' : 'px'), icon: collectionIcon(slug), name: c.name, url: `${HOST}/${slug}`,
+    frame: HEADER[slug] || LIME, headInk: WHITE, panel: c.bg, bar: WHITE, barInk: c.bg,
+    logo: slug, art: row(pieces(slug, 5), slug === 'ethsrocks' ? 'rock' : 'px'), icon: collectionIcon(slug), name: c.name, url: `${HOST}/${slug}`,
   });
 }
 // Light frames take a dark logo.
@@ -133,32 +137,32 @@ CARDS.cryptophunksv67 = () => card({
 const P = COLLECTIONS.phunksmas;
 Object.assign(CARDS, {
   home: () => card({
-    frame: PINK, headInk: WHITE, panel: LIME, bar: WHITE, barInk: PINK,
-    art: row(mix.slice(0, 5).map((s, i) => pieces(s, 5)[i]).filter(Boolean)), icon: SITE_ICON, name: 'QuantumPhunks Market', url: HOST,
+    frame: SITE_HEADER, headInk: WHITE, panel: LIME, bar: WHITE, barInk: PINK,
+    art: row(ALL.map((s, i) => pieces(s, 7)[i]).filter(Boolean), 'sm'), icon: SITE_ICON, name: 'QuantumPhunks Market', url: HOST,
   }),
   auction: () => card({
-    frame: P.accent, headInk: WHITE, panel: P.bg, bar: WHITE, barInk: P.accent,
-    art: row(pieces('phunksmas', 5)), icon: collectionIcon('phunksmas'), name: 'Auction House', url: `${HOST}/auction`,
+    frame: HEADER.phunksmas, headInk: WHITE, panel: P.bg, bar: WHITE, barInk: P.accent,
+    logo: 'phunksmas', art: row(pieces('phunksmas', 5)), icon: collectionIcon('phunksmas'), name: 'Auction House', url: `${HOST}/auction`,
   }),
   phupreme: () => card({
-    frame: PINK, headInk: WHITE, panel: WHITE, bar: LIME, barInk: INK,
+    frame: SITE_HEADER, headInk: WHITE, panel: WHITE, bar: LIME, barInk: INK,
     art: row(pieces('cryptophunksv67', 5, 3)), icon: asset('images/phupreme-badge.svg', 'image/svg+xml'), name: 'Phupreme', url: `${HOST}/phupreme`,
   }),
   'phleeca-bank': () => card({
-    frame: LIME, headInk: INK, panel: '#0b1f3a', bar: WHITE, barInk: '#0b1f3a',
+    frame: SITE_HEADER, headInk: INK, panel: '#0b1f3a', bar: WHITE, barInk: '#0b1f3a',
     art: row(pieces('cryptophunksv67', 5, 7)), icon: SITE_ICON, name: 'Phleeca Bank', url: `${HOST}/phleeca-bank`,
   }),
   'phederal-reserve': () => card({
-    frame: '#ffd84d', headInk: INK, panel: '#0b1f3a', bar: WHITE, barInk: '#0b1f3a',
+    frame: SITE_HEADER, headInk: INK, panel: '#0b1f3a', bar: WHITE, barInk: '#0b1f3a',
     art: row(pieces('cryptophunksv67', 5, 11)), icon: SITE_ICON, name: 'The Phederal Reserve', url: `${HOST}/phederal-reserve`,
   }),
   'shell-archive': () => card({
-    frame: '#a6e22e', headInk: INK, panel: '#2e9e3f', bar: WHITE, barInk: '#1d6b29',
+    frame: SITE_HEADER, headInk: INK, panel: '#2e9e3f', bar: WHITE, barInk: '#1d6b29',
     art: `<img class="big" src="${asset('images/shell-archive-turtle.gif', 'image/gif')}">`,
     icon: SITE_ICON, name: 'The Shell Archive', url: `${HOST}/shell-archive`,
   }),
   about: () => card({
-    frame: PINK, headInk: WHITE, panel: LIME, bar: WHITE, barInk: PINK,
+    frame: SITE_HEADER, headInk: WHITE, panel: LIME, bar: WHITE, barInk: PINK,
     art: row(mix.slice(1).map(s => pieces(s, 1)[0]).filter(Boolean)), icon: SITE_ICON, name: 'About DystoLabz', url: `${HOST}/about`,
   }),
 });
