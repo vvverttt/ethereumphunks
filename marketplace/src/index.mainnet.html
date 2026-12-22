@@ -52,7 +52,9 @@
         // QuantumPhunks, so it should open on the v67 blue rather than the default
         // lime and then snap over once the app boots. Same list as FIXED_THEME_PAGES
         // in app-state.effects.ts.
-        var owned = { phupreme: 'cryptophunksv67', lottery: 'cryptophunksv67', owners: 'cryptophunksv67', admin: 'cryptophunksv67' };
+        // '' is the home page: always the QuantumPhunks blue, never the collection opened last
+        // (home.component.ts sets the same once it boots).
+        var owned = { '': 'cryptophunksv67', phupreme: 'cryptophunksv67', lottery: 'cryptophunksv67', owners: 'cryptophunksv67', admin: 'cryptophunksv67' };
         var slug;
         if (seg === 'auction' || seg === 'auction2') {
           // The auction house is lime, except while a Phunklloween item is up: the
