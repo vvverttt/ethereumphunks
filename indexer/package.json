@@ -31,7 +31,7 @@
     "@openzeppelin/merkle-tree": "^1.0.5",
     "@supabase/supabase-js": "^2.32.0",
     "agent-twitter-client": "^0.0.17",
-    "axios": "^1.6.3",
+    "axios": "^1.23.0",
     "bull": "^4.11.4",
     "cache-manager": "^5.4.0",
     "cache-manager-redis-store": "^3.0.1",
