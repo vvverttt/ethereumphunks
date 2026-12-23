@@ -68,7 +68,7 @@ const EN: Record<string, string> = {
   homeSales: 'sales',
   homeSale: 'sale',
   homeLive: 'Live',
-  homeYourBid: 'Bid now',
+  homeYourBid: 'Place a bid',
   homeBidWallet: 'Confirm in your wallet…',
   homeBidPending: 'Bid sent, waiting for the block…',
   homeBidDone: 'Bid placed. You are the top bidder.',
