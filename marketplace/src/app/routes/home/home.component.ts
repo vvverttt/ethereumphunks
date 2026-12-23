@@ -164,8 +164,12 @@ export class HomeComponent implements OnInit, OnDestroy {
   /** where the rotating strip starts: bumped by one each turn, so the first card moves to the end */
   private featStart = signal(0);
   featPaused = false;
-  /** a finger touched the strip (phone, iPad): it is swiped by hand from then on, so it stops sliding */
-  featTouched = false;
+  /** when a finger last touched the strip (phone, iPad): it waits a few seconds after that, then slides on */
+  featTouchedAt = 0;
+  featTouch() { this.featTouchedAt = Date.now(); }
+  /** a mouse over the strip pauses it. Only a real mouse: an iPhone fakes mouseenter on a tap and never
+   *  sends mouseleave, which would stop the strip for good */
+  featHover(on: boolean) { if (!on || matchMedia('(hover: hover)').matches) this.featPaused = on; }
   private featTimer?: ReturnType<typeof setInterval>;
 
   private hidden = computed(() => new Set([...ALWAYS_HIDDEN, ...(this.config()?.hiddenSlugs || [])]));
@@ -526,10 +530,19 @@ export class HomeComponent implements OnInit, OnDestroy {
   private rotateFeatured() {
     const el = this.featuredTrack()?.nativeElement;
     const first = el?.firstElementChild as HTMLElement | null;
-    if (!el || !first || this.featPaused || this.featTouched || document.visibilityState !== 'visible') return;
-    if ((el.parentElement?.scrollLeft ?? 0) > 0) return;   // swiped along: leave it where it is
-    if (el.scrollWidth <= (el.parentElement?.clientWidth ?? 0) + 1) return;
+    const box = el?.parentElement;
+    if (!el || !first || !box || this.featPaused || document.visibilityState !== 'visible') return;
+    if (Date.now() - this.featTouchedAt < 6000) return;    // just swiped or touched: let it be for a moment
+    if (el.scrollWidth <= box.clientWidth + 1) return;
     const step = first.offsetWidth + (parseFloat(getComputedStyle(el).columnGap) || 0);
+    // touch screens: the strip is a snapping scroller, and moving a card to the end makes Safari re-snap
+    // to it (the strip jumps, then stops). There it scrolls on by one card instead, and back to the start
+    // after the last one
+    if (getComputedStyle(box).overflowX !== 'hidden') {
+      const end = box.scrollWidth - box.clientWidth;
+      box.scrollTo({ left: box.scrollLeft >= end - 4 ? 0 : Math.min(end, box.scrollLeft + step), behavior: 'smooth' });
+      return;
+    }
     el.style.transition = 'transform .7s cubic-bezier(.65, 0, .35, 1)';
     el.style.transform = `translateX(-${step}px)`;
     setTimeout(() => {

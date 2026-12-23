@@ -2,9 +2,8 @@
 
   <!-- featured collections: the logo on its colour, a fading band of its pieces, name and floor.
        Slides along one card every few seconds (paused under the pointer) so every collection comes by. -->
-  <nav class="featured" aria-label="Collections" (mouseenter)="featPaused = true" (mouseleave)="featPaused = false"
-    (focusin)="featPaused = true" (focusout)="featPaused = false"
-    (touchstart)="featTouched = true">
+  <nav class="featured" aria-label="Collections" (mouseenter)="featHover(true)" (mouseleave)="featHover(false)"
+    (touchstart)="featTouch()">
     <div class="featured-track" #featuredTrack>
     @for (c of featured(); track c.slug) {
       <a class="feature" [routerLink]="['/', c.slug]" [style.--tile]="tile(c.slug)">

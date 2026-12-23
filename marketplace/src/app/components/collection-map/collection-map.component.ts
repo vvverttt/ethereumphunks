@@ -17,7 +17,7 @@ import { PhunkPreferencesService } from '@/services/phunk-preferences.service';
   imports: [],
   selector: 'app-collection-map',
   template: `
-    <div class="map" #map [style.height.px]="boxH()"
+    <div class="map" #map [style.height.px]="expanded() ? null : boxH()" [class.expanded]="expanded()"
       (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="up($event)">
       <!-- Status colours under the (transparent) map, in the site's own system (the same theme
            variables the market grids use): listed and active-bid tiles take --listed-color and
@@ -63,6 +63,9 @@ import { PhunkPreferencesService } from '@/services/phunk-preferences.service';
       background: rgba(var(--phunk-bg), 1);
       &:active { cursor: grabbing; }
       &:fullscreen { height: 100vh !important; }
+      // phones without element fullscreen (iPhone Safari): the map covers the screen itself
+      &.expanded { position: fixed; inset: 0; z-index: 100000; width: 100vw; height: 100vh; height: 100dvh;
+        .controls { top: calc(1rem + env(safe-area-inset-top)); left: calc(1rem + env(safe-area-inset-left)); } }
     }
     .marks {
       position: absolute;
@@ -127,6 +130,9 @@ export class CollectionMapComponent {
   get size() { return this.cols * 24; }
   /** The box is never taller than the map: a 3-row collection gets a 3-row strip. */
   readonly boxH = signal(460);
+  /** filling the screen without the Fullscreen API (iPhone), see fullscreen() */
+  readonly expanded = signal(false);
+  private get full() { return !!(document.fullscreenElement || (document as any).webkitFullscreenElement) || this.expanded(); }
   readonly scale = signal(.5);
   readonly x = signal(0);
   readonly y = signal(0);
@@ -140,12 +146,12 @@ export class CollectionMapComponent {
   /** Smallest zoom at which the image still covers the whole box: no empty edges. */
   private minScale() {
     const b = this.box;
-    const bh = document.fullscreenElement ? b.height : this.boxH();
+    const bh = this.full ? b.height : this.boxH();
     return Math.max(b.width / this.size, bh / (this.size * this.rows / this.cols));
   }
 
   private measure() {
-    if (document.fullscreenElement) return;
+    if (this.full) return;
     const max = window.innerWidth <= 800 ? 320 : 460;
     this.boxH.set(Math.round(Math.min(max, this.box.width * this.rows / this.cols)));
   }
@@ -175,7 +181,7 @@ export class CollectionMapComponent {
   }
 
   private clamp() {
-    const b = this.box, w = this.size * this.scale(), h = w * this.rows / this.cols, bh = document.fullscreenElement ? b.height : this.boxH();
+    const b = this.box, w = this.size * this.scale(), h = w * this.rows / this.cols, bh = this.full ? b.height : this.boxH();
     const cx = (lo: number, v: number, hi: number) => Math.min(hi, Math.max(lo, v));
     this.x.set(cx(Math.min(0, b.width - w), this.x(), 0));
     this.y.set(cx(Math.min(0, bh - h), this.y(), 0));
@@ -224,12 +230,29 @@ export class CollectionMapComponent {
   }
 
   fullscreen() {
-    const el = this.mapRef.nativeElement;
-    if (document.fullscreenElement) document.exitFullscreen?.();
-    else el.requestFullscreen?.();
+    const el: any = this.mapRef.nativeElement, doc: any = document;
+    if (this.expanded()) { this.setExpanded(false); return; }
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) { (doc.exitFullscreen || doc.webkitExitFullscreen)?.call(doc); return; }
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    // iPhone Safari has no element fullscreen (only video): fill the screen with the map instead
+    if (!req) { this.setExpanded(true); return; }
+    try {
+      const p = req.call(el);
+      if (p?.catch) p.catch(() => this.setExpanded(true));
+    } catch { this.setExpanded(true); }
   }
 
+  private setExpanded(on: boolean) {
+    this.expanded.set(on);
+    document.documentElement.style.overflow = on ? 'hidden' : '';
+    setTimeout(() => on ? this.zoomBy(1) : this.home(), 50);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape() { if (this.expanded()) this.setExpanded(false); }
+
   @HostListener('document:fullscreenchange')
+  @HostListener('document:webkitfullscreenchange')
   onFullscreen() { setTimeout(() => this.zoomBy(1), 50); }
 
   @HostListener('window:resize')
