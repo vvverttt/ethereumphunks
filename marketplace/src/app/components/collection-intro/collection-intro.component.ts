@@ -202,6 +202,7 @@ export class CollectionIntroComponent implements OnChanges {
     const attrs = await firstValueFrom(this.dataSvc.getAttributes(slug)).catch(() => null);
     if (attrs && slug === this.slug) {
       const by = new globalThis.Map<string, number>();
+      // the band: 48 drawn at random from the whole collection (all 10,000 on v67, not only turtles)
       const pool: string[] = [];
       const key = this.pickCountKey(attrs as any);
       this.countKeyName.set(key);
@@ -213,8 +214,7 @@ export class CollectionIntroComponent implements OnChanges {
           for (const v of [].concat(x.v as any)) if (v != null && v !== '') vals.push(String(v));
         }
         for (const v of vals) by.set(v, (by.get(v) || 0) + 1);
-        // v67's band is turtles; every other collection's band is the whole set
-        if (!this.isV67 || vals.includes('Turtle')) pool.push(sha);
+        pool.push(sha);
       }
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
