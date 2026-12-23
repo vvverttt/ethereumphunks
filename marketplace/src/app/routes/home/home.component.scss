@@ -300,8 +300,7 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
     &:hover { opacity: .9; }
     &.on { opacity: 1; background: rgb(var(--black)); color: rgb(var(--white)); }
     .dot { display: none; }
-    // the Live tab's mark: a steady red dot, no blinking
-    &.on .dot { display: inline-block; background: #ff283c; animation: none; }
+    &.on .dot { display: inline-block; }
   }
 
   // the market's mark in the panel's dark ink. The svg (184 wide) carries a divider line at
@@ -336,6 +335,8 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
 
   .empty { padding: 3rem 0; text-align: center; opacity: .6; }
   // the running auction, pinned on top of Live: a faint band so it reads as the headline
+  // its mark: a steady red dot where the time would be, so it reads as live
+  .live-auction .when .dot { margin: 0; background: #ff283c; animation: none; }
   .live-auction a { margin: 0 -1.4rem; padding: .8rem 1.4rem; background: rgba(var(--black), .08); }
   .when { font-family: var(--pixel); font-size: 1rem; opacity: .6; text-align: right; }
   .thumb { width: 3.8rem; height: 3.8rem; }

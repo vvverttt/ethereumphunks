@@ -123,7 +123,7 @@
           @if (auction(); as a) {
             <li class="live-auction">
               <a routerLink="/auction">
-                <span class="when"></span>
+                <span class="when"><span class="dot" aria-label="Live"></span></span>
                 <span class="thumb" [style.--tile]="tile(a.slug)"><app-phunk-image [sha]="a.sha" /></span>
                 <span class="what">
                   <b>{{ a.slug ? collectionName(a.slug) : a.name }} #{{ num(a) }}</b>
