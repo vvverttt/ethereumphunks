@@ -66,6 +66,7 @@ const EN: Record<string, string> = {
   homeSales: 'sales',
   homeSale: 'sale',
   homeLive: 'Live',
+  homePhleecaBank: 'Phleeca Bank',
   homeLiveAuction: 'Live auction',
   homeBidsLabel: 'Bids',
   homeTimeLeft: 'Time left',

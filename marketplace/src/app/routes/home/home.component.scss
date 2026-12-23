@@ -299,6 +299,16 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
     &.on .dot { display: inline-block; }
   }
 
+  // Live, then Phleeca Bank right beside it (the way into the bank); the market's mark on the far right
+  .feed-left { display: flex; align-items: center; gap: 1.4rem; }
+  .feed-bank {
+    display: block;
+    transition: opacity .15s;
+    &:hover { opacity: .75; }
+    .bank-logo { display: block; height: 2.8rem; width: auto; }
+    .ink { fill: rgb(var(--black)); }
+    .acc { fill: rgb(var(--button-color)); }
+  }
   // the market's mark in the panel's dark ink. The svg (184 wide) carries a divider line at
   // x 148 after the wordmark (ends ~138): the box shows only the first 138/184 of it.
   .feed-logo {
