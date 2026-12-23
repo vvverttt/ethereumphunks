@@ -15,8 +15,8 @@ MAPS = sys.argv[1] if len(sys.argv) > 1 else 'src/assets/maps'
 COLS = 100
 T = 24
 V67 = '0x67B850C3C8790cc7ec76261b65fde60eFb6F1fe3'   # ERC721C_CONTRACTS.cryptophunksv67 (its map has no links)
-# collection order on the map, and the tile colour each one shows its pieces on (the site's --phunk-bg)
-ORDER = ['missing-phunks', 'dysto-phunks', 'phunklloween', 'ethsrocks', 'phikings', 'phunksmas', 'cryptophunksv67']
+# collection order on the map (by number: EthsRocks -105..0, QuantumPhunks 1-10,000, then 10,000+), and the tile colour each one shows its pieces on (the site's --phunk-bg)
+ORDER = ['ethsrocks', 'cryptophunksv67', 'missing-phunks', 'dysto-phunks', 'phikings', 'phunklloween', 'phunksmas']   # number order, as the site lists them
 LIME = (195, 255, 0)
 BG = {'cryptophunksv67': (103, 205, 255), 'phunksmas': (99, 133, 150)}
 

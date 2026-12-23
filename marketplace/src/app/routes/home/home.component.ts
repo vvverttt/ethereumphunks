@@ -69,7 +69,7 @@ const EN: Record<string, string> = {
   homeSales: 'sales',
   homeSale: 'sale',
   homeLive: 'Live',
-  homeAllMap: 'Every collection',
+  homeAllMap: 'CryptoPhunksV67',
   homePieces: 'pieces',
   homeYourBid: 'Place a bid',
   homeBidWallet: 'Confirm in your wallet…',
