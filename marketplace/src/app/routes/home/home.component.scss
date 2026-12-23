@@ -299,14 +299,14 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
     &.on .dot { display: inline-block; }
   }
 
-  // the market's mark in the panel's dark ink. The svg (184 wide) carries a divider line at
+  // the market's mark in its own colours (pink face, white letters), as in the header. The svg (184 wide) carries a divider line at
   // x 148 after the wordmark (ends ~138): the box shows only the first 138/184 of it.
   .feed-logo {
     display: block;
     height: 3rem;
     width: calc(3rem * 138 / 42.067);
     overflow: hidden;
-    img { display: block; height: 100%; width: auto; max-width: none; filter: brightness(0); opacity: .85; }
+    img { display: block; height: 100%; width: auto; max-width: none; }
   }
 }
 
