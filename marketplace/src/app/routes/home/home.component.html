@@ -108,18 +108,12 @@
     <!-- the market as it happens, across every collection -->
     <aside class="feed">
       <div class="tabs">
-        <span class="tab-group" role="tablist">
-          <button type="button" role="tab" class="tab" [class.on]="feedTab() === 'live'" [attr.aria-selected]="feedTab() === 'live'"
-            (click)="feedTab.set('live')"><span class="dot"></span>{{ t('homeLive') }}</button>
-          <button type="button" role="tab" class="tab" [class.on]="feedTab() === 'auctions'" [attr.aria-selected]="feedTab() === 'auctions'"
-            (click)="feedTab.set('auctions')">{{ t('homeAuctions') }}</button>
-        </span>
+        <span class="tab on"><span class="dot"></span>{{ t('homeLive') }}</span>
         <!-- the wordmark only: the file's divider line on its right is cropped off -->
         <span class="feed-logo"><img src="assets/quantumphunks-logo.svg" alt="QuantumPhunks Market" /></span>
       </div>
       <!-- the auction running now, a small copy of the /auction page's panel, on top of the Live tab -->
-      @if (feedTab() === 'live') {
-        @if (auction(); as a) {
+      @if (auction(); as a) {
           <a class="mini-auction" routerLink="/auction">
             <span class="mini-art" [style.--tile]="tile(a.slug)"><app-phunk-image [sha]="a.sha" /></span>
             <span class="mini-body">
@@ -132,7 +126,6 @@
               </span>
             </span>
           </a>
-        }
       }
       <ol class="feed-list">
         @for (e of feed(); track e.key) {
@@ -155,44 +148,6 @@
     </aside>
   </div>
   </div>
-
-  @if (auction() || pastAuctions().length) {
-    <section>
-      <header class="section-head">
-        <h2>{{ t('homeAuctions') }}</h2>
-        <div class="arrows">
-          <button type="button" (click)="scrollRow(auctionRow, -1)" aria-label="Previous"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M6 0h2v2H6zM4 2h2v2H4zM2 4h2v4H2zM0 5h2v2H0zM4 8h2v2H4zM6 10h2v2H6z"/></svg></button>
-          <button type="button" (click)="scrollRow(auctionRow, 1)" aria-label="Next"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M0 0h2v2H0zM2 2h2v2H2zM4 4h2v4H4zM6 5h2v2H6zM2 8h2v2H2zM0 10h2v2H0z"/></svg></button>
-        </div>
-      </header>
-      <!-- the auction running now, then the ones that have ended, newest first -->
-      <div class="sales-row" #auctionRow>
-        @if (auction(); as a) {
-          <a class="piece" routerLink="/auction" [style.--tile]="tile(a.slug)">
-            <span class="art"><app-phunk-image [sha]="a.sha" /></span>
-            <span class="row"><b class="accent">#{{ num(a) }}</b><span class="badge live"><span class="dot"></span>{{ t('homeLive') }}</span></span>
-            <small class="sub">{{ a.slug ? collectionName(a.slug) : a.name }}</small>
-            <span class="row labels"><span>{{ t('homeCurrentBid') }}</span><span>{{ t('homeEnds') }}</span></span>
-            <span class="row"><span><i class="eth" aria-label="ETH"></i>{{ a.top }}</span><span>{{ left(a.end) }}</span></span>
-            <span class="row labels"><span>{{ a.bids }} {{ a.bids === 1 ? t('homeBid') : t('homeBids') }}</span></span>
-          </a>
-        }
-        @for (p of pastAuctions(); track p.auctionId) {
-          <a class="piece" [routerLink]="p.hashId ? ['/details', p.hashId] : '/auction'" [style.--tile]="tile(p.slug)">
-            <span class="art"><app-phunk-image [sha]="p.sha" /></span>
-            <span class="row">
-              <b class="accent">#{{ num(p) }}</b>
-              <span class="badge" [class.sold]="p.sold" [class.ended]="!p.sold">{{ p.sold ? t('homeSold') : t('homeNoSale') }}</span>
-            </span>
-            <small class="sub">{{ collectionName(p.slug || '') }}</small>
-            <span class="row labels"><span>{{ p.sold ? t('homeWinningBid') : t('homeEnded') }}</span><span>{{ t('homeWinner') }}</span></span>
-            <span class="row"><span>@if (p.sold) { <i class="eth" aria-label="ETH"></i>{{ eth(p.amount) }} } @else { — }</span><span>{{ p.winner ? short0x(p.winner) : '—' }}</span></span>
-            <span class="row labels"><span>{{ ago(p.at) }}</span></span>
-          </a>
-        }
-      </div>
-    </section>
-  }
 
   @if (recentSales().length) {
     <section>

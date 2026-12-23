@@ -136,19 +136,12 @@ export class HomeComponent implements OnInit, OnDestroy {
   private auctionSold = signal<{ slug: string; value: number; at: number }[]>([]);
   /** the latest auction wins and auction bids, with pictures, for the feed and recent sales */
   private auctionWins = signal<MarketEvent[]>([]);
-  private auctionBids = signal<MarketEvent[]>([]);
   private marketFeed = signal<MarketEvent[]>([]);
   private marketSales = signal<MarketEvent[]>([]);
-  /** the panel's tab: Live is the market (the running auction pinned once on top), Auctions every bid and win */
-  feedTab = signal<'live' | 'auctions'>('live');
-  feed = computed(() => this.feedTab() === 'auctions'
-    ? this.newestFirst([...this.auctionWins(), ...this.auctionBids()], 40)
-    : this.newestFirst([...this.marketFeed(), ...this.auctionWins()], 40));
+  /** the Live panel: market activity and auction wins (the running auction sits on top of it, its bids don't) */
+  feed = computed(() => this.newestFirst([...this.marketFeed(), ...this.auctionWins()], 40));
   recentSales = computed(() => this.newestFirst([...this.marketSales(), ...this.auctionWins()], 24));
   auction = signal<{ sha: string | null; slug: string | null; tokenId: number; name: string; top: string; bids: number; end: number } | null>(null);
-  /** auctions that have ended, newest first */
-  pastAuctions = signal<{ auctionId: number; slug: string | null; tokenId: number; hashId: string | null; sha: string | null;
-    sold: boolean; amount: number; winner: string | null; at: number }[]>([]);
   now = signal(Date.now());
   /** a second-by-second clock, only for the live auction's countdown */
   private clock = signal(Date.now());
@@ -316,7 +309,6 @@ export class HomeComponent implements OnInit, OnDestroy {
       this.auction.set(null);
     }
     const hidden = this.hidden();
-    const now = Date.now();
     const sold = rows.filter((r) => r.settled && r.outcome === 'sold' && Number(r.amount || 0) > 0);
 
     // every win, for the volume column (all time and per period): no pictures needed
@@ -326,10 +318,9 @@ export class HomeComponent implements OnInit, OnDestroy {
         ? [{ slug, value: Number(r.amount) / 1e18, at: Date.parse(r.settledAt || r.endTime) }] : [];
     }));
 
-    // pictures, only for what is shown: the latest wins, the ended auctions and the latest bids
-    const ended = rows.filter((r) => r.settled || Date.parse(r.endTime) < now).slice(0, 24);
+    // pictures, only for what is shown: the latest wins (the feed and recent sales)
     const latestWins = sold.filter((r) => r.settledAt).slice(0, 24);
-    const pieces = await this.a721.pieces([...ended, ...latestWins, ...bids]
+    const pieces = await this.a721.pieces(latestWins
       .map((r) => ({ collection: String(r.collection), tokenId: Number(r.tokenId) })));
     const piece = (r: any) => pieces.get(`${String(r.collection).toLowerCase()}:${Number(r.tokenId)}`);
 
@@ -339,20 +330,6 @@ export class HomeComponent implements OnInit, OnDestroy {
       return [{ key: `${r.settledTx}|${p.hashId}|sale`, type: 'AuctionSettled', hashId: p.hashId, value: Number(r.amount) / 1e18,
         at: Date.parse(r.settledAt), from: null, to: r.winner ?? null, sha: p.sha, slug: p.slug, tokenId: p.tokenId } as MarketEvent];
     }));
-    this.auctionBids.set(bids.flatMap((r) => {
-      const p = piece(r);
-      const value = Number(r.amount || 0) / 1e18;
-      if (!p?.slug || !p.hashId || hidden.has(p.slug) || !(value > 0)) return [];
-      return [{ key: `${r.txHash}|${r.logIndex ?? ''}|auctionbid`, type: 'AuctionBid', hashId: p.hashId, value,
-        at: Date.parse(r.createdAt), from: r.bidder ?? null, to: null, sha: p.sha, slug: p.slug, tokenId: p.tokenId } as MarketEvent];
-    }));
-    this.pastAuctions.set(ended.map((r) => {
-      const p = piece(r);
-      const amount = Number(r.amount || 0) / 1e18;
-      return { auctionId: r.auctionId, slug: p?.slug ?? null, tokenId: r.tokenId, hashId: p?.hashId ?? null, sha: p?.sha ?? null,
-        sold: r.outcome === 'sold' && amount > 0, amount, winner: r.outcome === 'sold' ? r.winner : null,
-        at: Date.parse(r.settledAt || r.endTime) };
-    }).filter((p) => !p.slug || !hidden.has(p.slug)));
   }
 
   private liveKey = '';
