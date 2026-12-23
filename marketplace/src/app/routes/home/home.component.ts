@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { Router } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -123,6 +124,17 @@ export class HomeComponent implements OnInit, OnDestroy {
   private readonly web3Svc = inject(Web3Service);
   private readonly prefs = inject(PhunkPreferencesService);
   private readonly themeSvc = inject(ThemeService);
+  private readonly router = inject(Router);
+  private homeAlive = true;
+  // The home page always wears the QuantumPhunks blue. Pages left a moment ago (the auction house
+  // finishing its load, a collection's late effect) can still repaint after we arrive; put the blue
+  // back whenever that happens while home is the page on screen (not mid-navigation away).
+  private readonly keepBlue = effect(() => {
+    const slug = this.themeSvc.themeSlug();
+    if (!this.homeAlive || slug === 'cryptophunksv67') return;
+    if (this.router.getCurrentNavigation() || this.router.url.split(/[?#]/)[0] !== '/') return;
+    this.themeSvc.setActiveCollection('cryptophunksv67');
+  });
   private readonly injector = inject(Injector);
 
   readonly isErc721c = isErc721c;
@@ -251,6 +263,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.homeAlive = false;
     if (this.poll) clearTimeout(this.poll);
     if (this.tick) clearInterval(this.tick);
     if (this.featTimer) clearInterval(this.featTimer);

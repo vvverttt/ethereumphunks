@@ -289,6 +289,8 @@ export class Auction721PageComponent implements OnInit, OnDestroy {
   private headerSlug = '';
 
   private applyTheme(pieceSlug: string | null) {
+    // a load that finishes after the visitor has left must not repaint the page they went to
+    if (this.destroyed) return;
     // No piece yet: the house opens with the Phunkmas, so it wears their Christmas theme (the Dysto page keeps v67 blue).
     const slug = pieceSlug
       ? (Auction721PageComponent.OWN_THEME.has(pieceSlug) ? pieceSlug : 'cryptophunksv67')

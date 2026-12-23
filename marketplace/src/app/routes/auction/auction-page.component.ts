@@ -422,6 +422,7 @@ export class AuctionPageComponent implements OnInit, OnDestroy {
       this.store.select(dataStateSelectors.selectCollections),
     ]).subscribe(([slug, collections]) => {
       const collection = slug && collections?.find((c) => c.slug === slug);
+      if (this.left) return;   // left the page: never repaint the one the visitor went to
       if (collection) this.store.dispatch(dataStateActions.setActiveCollection({ activeCollection: { ...collection } }));
       this.themeSvc.setActiveCollection(slug === 'phunklloween' ? slug : '');
       const live = this.phunkSlug();
@@ -568,7 +569,9 @@ export class AuctionPageComponent implements OnInit, OnDestroy {
     schedulePoll();
   }
 
+  private left = false;
   ngOnDestroy() {
+    this.left = true;
     clearTimeout(this.pollInterval);
     clearInterval(this.swapPoll);
     this.adminSub?.unsubscribe();
