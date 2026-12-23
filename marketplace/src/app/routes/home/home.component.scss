@@ -299,16 +299,6 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
     &.on .dot { display: inline-block; }
   }
 
-  // Live, then Phleeca Bank right beside it (the way into the bank); the market's mark on the far right
-  .feed-left { display: flex; align-items: center; gap: 1.4rem; }
-  .feed-bank {
-    display: block;
-    transition: opacity .15s;
-    &:hover { opacity: .75; }
-    .bank-logo { display: block; height: 2.8rem; width: auto; }
-    .ink { fill: rgb(var(--black)); }
-    .acc { fill: rgb(var(--button-color)); }
-  }
   // the market's mark in the panel's dark ink. The svg (184 wide) carries a divider line at
   // x 148 after the wordmark (ends ~138): the box shows only the first 138/184 of it.
   .feed-logo {
@@ -326,13 +316,14 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
 .mini-auction {
   display: flex;
   gap: 1.4rem;
-  align-items: center;
+  align-items: stretch;
   margin: 1.2rem 1.4rem 0;
   padding-bottom: 1.2rem;
   border-bottom: 1px solid rgba(var(--black), .2);
   color: inherit;
 
-  .mini-art { flex: 0 0 auto; align-self: flex-start; width: 9.6rem; height: 9.6rem; background: var(--tile); }
+  // the art runs the card's full height (a square as tall as the text and the bid box beside it)
+  .mini-art { flex: 0 0 auto; align-self: stretch; aspect-ratio: 1; min-width: 9.6rem; background: var(--tile); }
   .mini-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .4rem; }
   .mini-kicker {
     display: flex; align-items: center; gap: .6rem;
@@ -357,14 +348,14 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
       display: flex; align-items: center; gap: .4rem;
       padding: 0 .8rem;
       height: 3.4rem;
-      border: 1px solid rgba(var(--black), .35);
-      background: rgba(var(--white), .25);
+      border: 1px solid rgba(var(--black), .3);
+      background: transparent;
     }
     input {
       flex: 1 1 auto; min-width: 0; width: 100%;
       border: 0; outline: 0; background: transparent;
       font-family: var(--pixel); font-size: 1.3rem; color: rgb(var(--black));
-      &::placeholder { color: rgba(var(--black), .5); }
+      &::placeholder { color: rgba(var(--black), .45); text-transform: uppercase; }
       -moz-appearance: textfield;
       &::-webkit-outer-spin-button, &::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     }

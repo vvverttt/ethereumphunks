@@ -74,7 +74,6 @@ const EN: Record<string, string> = {
   homeBidDone: 'Bid placed. You are the top bidder.',
   homeBidTooLow: 'The lowest bid now is {min} ETH',
   homeBidMoved: 'The auction just moved on: open it to bid',
-  homePhleecaBank: 'Phleeca Bank',
   homeLiveAuction: 'Live auction',
   homeBidsLabel: 'Bids',
   homeTimeLeft: 'Time left',
