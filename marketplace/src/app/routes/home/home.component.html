@@ -108,11 +108,33 @@
     <!-- the market as it happens, across every collection -->
     <aside class="feed">
       <div class="tabs">
-        <span class="tab"><span class="dot"></span>{{ t('homeLive') }}</span>
+        <span class="tab-group" role="tablist">
+          <button type="button" role="tab" class="tab" [class.on]="feedTab() === 'live'" [attr.aria-selected]="feedTab() === 'live'"
+            (click)="feedTab.set('live')"><span class="dot"></span>{{ t('homeLive') }}</button>
+          <button type="button" role="tab" class="tab" [class.on]="feedTab() === 'auctions'" [attr.aria-selected]="feedTab() === 'auctions'"
+            (click)="feedTab.set('auctions')">{{ t('homeAuctions') }}</button>
+        </span>
         <!-- the wordmark only: the file's divider line on its right is cropped off -->
         <span class="feed-logo"><img src="assets/quantumphunks-logo.svg" alt="QuantumPhunks Market" /></span>
       </div>
       <ol class="feed-list">
+        <!-- the auction running now, once, on top of the Live tab -->
+        @if (feedTab() === 'live') {
+          @if (auction(); as a) {
+            <li class="live-auction">
+              <a routerLink="/auction">
+                <span class="when"><span class="dot"></span></span>
+                <span class="thumb" [style.--tile]="tile(a.slug)"><app-phunk-image [sha]="a.sha" /></span>
+                <span class="what">
+                  <b>{{ a.slug ? collectionName(a.slug) : a.name }} #{{ num(a) }}</b>
+                  <small>{{ t('homeLiveAuction') }} · {{ a.bids }} {{ a.bids === 1 ? t('homeBid') : t('homeBids') }} · {{ t('homeEnds') }} {{ left(a.end) }}</small>
+                </span>
+                <span class="hops"></span>
+                <span class="price"><i class="eth" aria-label="ETH"></i>{{ eth(+a.top) }}</span>
+              </a>
+            </li>
+          }
+        }
         @for (e of feed(); track e.key) {
           <li>
             <a [routerLink]="['/details', e.hashId]">
