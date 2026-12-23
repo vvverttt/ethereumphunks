@@ -158,6 +158,17 @@
   </div>
   </div>
 
+  <!-- every collection together on one pan-and-zoom map (scripts/build-all-map.py), each piece on its collection's colour -->
+  @if (allMap(); as m) {
+    <section class="all-map">
+      <header class="section-head">
+        <h2>{{ t('homeAllMap') }}</h2>
+        <small class="inline">{{ m.total | number }} {{ t('homePieces') }}</small>
+      </header>
+      <app-collection-map src="assets/maps/all.webp" [cols]="m.cols" [rows]="m.rows" [link]="allMapLink" />
+    </section>
+  }
+
   @if (recentSales().length) {
     <section>
       <header class="section-head">

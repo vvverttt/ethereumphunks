@@ -12,7 +12,11 @@
   --pixel: var(--secondary-font-stack);
 }
 
+// one centred column, like Mingo Mart: on wide screens the page sits in the middle, not edge to edge
 .home {
+  max-width: 1420px;
+  margin: 0 auto;
+  box-sizing: border-box;
   padding: 0 4rem;
   display: flex;
   flex-direction: column;
@@ -22,6 +26,8 @@
 }
 
 a { color: inherit; text-decoration: none; }
+
+.all-map .section-head small { margin-left: .4rem; }
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
 small { display: block; font-size: 1.2rem; opacity: .5; &.inline { display: inline; } }
 .dim { opacity: .35; font-weight: 400; }

@@ -15,6 +15,7 @@ import { PhunkPreferencesService } from '@/services/phunk-preferences.service';
 import { ThemeService } from '@/services/theme.service';
 import { supabase } from '@/services/supabase';
 import { PhunkImageComponent } from '@/components/phunk-image/phunk-image.component';
+import { CollectionMapComponent } from '@/components/collection-map/collection-map.component';
 import { tokenNumber } from '@/pipes/token-number.pipe';
 import { isErc721c, slugFromContract } from '@/constants/erc721c';
 import { selectCollections, selectDisplayUsd } from '@/state/selectors/data-state.selectors';
@@ -68,6 +69,8 @@ const EN: Record<string, string> = {
   homeSales: 'sales',
   homeSale: 'sale',
   homeLive: 'Live',
+  homeAllMap: 'Every collection',
+  homePieces: 'pieces',
   homeYourBid: 'Place a bid',
   homeBidWallet: 'Confirm in your wallet…',
   homeBidPending: 'Bid sent, waiting for the block…',
@@ -108,7 +111,7 @@ const EN: Record<string, string> = {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, DecimalPipe, PhunkImageComponent],
+  imports: [RouterLink, DecimalPipe, PhunkImageComponent, CollectionMapComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -233,6 +236,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.featTimer = setInterval(() => this.rotateFeatured(), 3500);
     }
+    void this.readAllMap();
     if (IS_BOT) return;
     // independent reads: one failing (or slow) never holds up the rest
     void this.dataSvc.fetchFloorStats().then((f) => this.floors.set(f.floors)).catch(() => {});
@@ -342,6 +346,24 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   private liveKey = '';
+
+  /** the map of every collection (assets/maps/all.json): its size, and which part each position falls in */
+  allMap = signal<{ cols: number; rows: number; total: number; parts: { n: number; links?: string[]; contract?: string }[] } | null>(null);
+  /** a map position (1-based) to the piece's page: listed for the small collections, by number for v67 */
+  readonly allMapLink = (n: number) => {
+    let k = n - 1;
+    for (const p of this.allMap()?.parts ?? []) {
+      if (k < p.n) return p.links ? p.links[k] : p.contract ? ['/details', p.contract, k + 1] : null;
+      k -= p.n;
+    }
+    return null;
+  };
+  private async readAllMap() {
+    try {
+      const j = await (await fetch('assets/maps/all.json')).json();
+      this.allMap.set({ ...j, total: j.parts.reduce((a: number, p: any) => a + p.n, 0) });
+    } catch { /* no map section */ }
+  }
 
   // ------------------------------------------------------------------ bidding from the home page
   // The same calls as the /auction page: Auction721Service.live() for the piece and the lowest
