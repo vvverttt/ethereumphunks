@@ -46,16 +46,7 @@
       </div>
     </div>
 
-    @if ((config$ | async)?.showAuction !== false) {
-      <!-- The Auction House, under the leaderboard box: its beam mark and name, the way into /auction (the live card itself
-           is on the home page now) -->
-      <a class="auction-button" routerLink="/auction" (click)="goToAuction()">
-        <span class="auc-label"><img class="auc-logo" src="assets/images/beam.png" alt="" width="24" height="24" />{{ t('auctionHouse') }}</span>
-        <div class="arrow">
-          <ng-template [ngTemplateOutlet]="arrowIcon" />
-        </div>
-      </a>
-    }
+
     @if (!isStandaloneMarket) {
       <div
         class="curated-button"
@@ -69,21 +60,15 @@
       </div>
     }
 
-    @if ((config$ | async)?.showLottery !== false) {
-      <div class="lottery-group">
-        <a
-          class="lottery-button"
-          routerLink="/phupreme"
-          (click)="goToLottery()">
-
-          <!-- the Phupreme box logo's lettering, the button itself being the box (as Phleeca's sign below) -->
-          <img class="lot-logo" src="assets/images/phupreme-text.svg" [alt]="t('philipLottery')" width="40" height="12" />
-
-          <div class="arrow">
-            <ng-template [ngTemplateOutlet]="arrowIcon" />
-          </div>
-        </a>
-      </div>
+    @if ((config$ | async)?.showAuction !== false) {
+      <!-- The Auction House, under the QuantumPhunks box: its beam mark and name, the way into /auction
+           (the live card itself is on the home page now) -->
+      <a class="auction-button" routerLink="/auction" (click)="goToAuction()">
+        <span class="auc-label"><img class="auc-logo" src="assets/images/beam.png" alt="" width="24" height="24" />{{ t('auctionHouse') }}</span>
+        <div class="arrow">
+          <ng-template [ngTemplateOutlet]="arrowIcon" />
+        </div>
+      </a>
     }
 
     <!-- The Shell Archive: our credits, in the archive turtle's green. -->
