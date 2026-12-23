@@ -33,11 +33,6 @@
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M0 0h12v12H0zm1 1v4h4V1zm6 0v4h4V1zM1 7v4h4V7zm6 0v4h4V7z" /></svg>
       </button>
     </div>
-    <div class="seg periods">
-      @for (p of periods; track p) {
-        <button type="button" [class.on]="period() === p" (click)="setPeriod(p)">{{ p.toUpperCase() }}</button>
-      }
-    </div>
   </header>
 
   <div class="top">
