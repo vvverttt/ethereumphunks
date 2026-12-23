@@ -155,7 +155,7 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
 // ------------------------------------------------------------------ table + feed
 .top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 49rem;
+  grid-template-columns: minmax(0, 1fr) 42rem;
   gap: 2rem;
   // the feed stretches to the table's height (and no further): it ends level with the last row
   align-items: stretch;
@@ -361,7 +361,7 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
       flex: 1 1 auto; min-width: 0; width: 100%;
       border: 0; outline: 0; background: transparent;
       font-family: var(--pixel); font-size: 1.3rem; color: rgb(var(--black));
-      &::placeholder { color: rgba(var(--black), .45); text-transform: uppercase; }
+      &::placeholder { color: rgba(var(--black), .45); text-transform: uppercase; font-size: 1.1rem; }
       -moz-appearance: textfield;
       &::-webkit-outer-spin-button, &::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
     }
