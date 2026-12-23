@@ -67,6 +67,8 @@ const EN: Record<string, string> = {
   homeSale: 'sale',
   homeLive: 'Live',
   homeLiveAuction: 'Live auction',
+  homeBidsLabel: 'Bids',
+  homeTimeLeft: 'Time left',
   homeAuctions: 'Auctions',
   homeRecentSales: 'Recent sales',
   homeCurrentBid: 'Current bid',
@@ -148,6 +150,9 @@ export class HomeComponent implements OnInit, OnDestroy {
   pastAuctions = signal<{ auctionId: number; slug: string | null; tokenId: number; hashId: string | null; sha: string | null;
     sold: boolean; amount: number; winner: string | null; at: number }[]>([]);
   now = signal(Date.now());
+  /** a second-by-second clock, only for the live auction's countdown */
+  private clock = signal(Date.now());
+  private secTick?: ReturnType<typeof setInterval>;
 
   featuredTrack = viewChild<ElementRef<HTMLElement>>('featuredTrack');
 
@@ -222,6 +227,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       const a = this.auction();
       if (a && a.end <= Date.now()) { this.auction.set(null); void this.readAuctionHouse().catch(() => {}); }
     }, 30_000);
+    this.secTick = setInterval(() => { if (this.auction()) this.clock.set(Date.now()); }, 1000);
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       this.featTimer = setInterval(() => this.rotateFeatured(), 3500);
     }
@@ -238,6 +244,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     if (this.poll) clearTimeout(this.poll);
     if (this.tick) clearInterval(this.tick);
     if (this.featTimer) clearInterval(this.featTimer);
+    if (this.secTick) clearInterval(this.secTick);
   }
 
   /** How often the feed and the live auction are re-read (auctionPeriodMs): signed in, every minute in an
@@ -447,6 +454,13 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   short(a: string | null): string {
     return a ? a.slice(2, 5) : '···';
+  }
+
+  /** the live auction's time left as HH:MM:SS, like the /auction page */
+  hms(end: number): string {
+    const s = Math.max(0, Math.floor((end - this.clock()) / 1000));
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
   }
 
   left(end: number): string {

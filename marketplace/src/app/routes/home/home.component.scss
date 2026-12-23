@@ -314,6 +314,36 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
   }
 }
 
+// the live auction on top of the Live tab: a small copy of the /auction panel, in the feed's own
+// ink so the two read as one. Art on its collection colour, the number big in the pixel face,
+// then bids / current / time left in a row
+.mini-auction {
+  display: flex;
+  gap: 1.4rem;
+  align-items: center;
+  margin: 1.2rem 1.4rem 0;
+  padding-bottom: 1.2rem;
+  border-bottom: 1px solid rgba(var(--black), .2);
+  color: inherit;
+
+  .mini-art { flex: 0 0 auto; width: 9.6rem; height: 9.6rem; background: var(--tile); }
+  .mini-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .4rem; }
+  .mini-kicker {
+    display: flex; align-items: center; gap: .6rem;
+    font-family: var(--pixel); font-size: 1.1rem; text-transform: uppercase; opacity: .75;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .live-dot { flex: 0 0 auto; width: .8rem; height: .8rem; background: #ff283c; }
+  .mini-num { font-family: var(--pixel); font-size: 3.8rem; line-height: 1; font-weight: 400; }
+  .mini-stats {
+    display: flex; gap: 1.6rem;
+    font-family: var(--pixel); font-size: 1.3rem; white-space: nowrap;
+    > span { display: flex; flex-direction: column; gap: .2rem; }
+    small { font-size: .95rem; text-transform: uppercase; opacity: .6; }
+  }
+  &:hover .mini-num { text-decoration: underline; }
+}
+
 .feed-list {
   flex: 1 1 0;
   min-height: 0;
@@ -334,10 +364,6 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
   }
 
   .empty { padding: 3rem 0; text-align: center; opacity: .6; }
-  // the running auction, pinned on top of Live: a faint band so it reads as the headline
-  // its mark: a steady red dot where the time would be, so it reads as live
-  .live-auction .when .dot { margin: 0; background: #ff283c; animation: none; }
-  .live-auction a { margin: 0 -1.4rem; padding: .8rem 1.4rem; background: rgba(var(--black), .08); }
   .when { font-family: var(--pixel); font-size: 1rem; opacity: .6; text-align: right; }
   .thumb { width: 3.8rem; height: 3.8rem; }
   .what {

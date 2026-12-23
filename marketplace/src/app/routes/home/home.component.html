@@ -117,24 +117,24 @@
         <!-- the wordmark only: the file's divider line on its right is cropped off -->
         <span class="feed-logo"><img src="assets/quantumphunks-logo.svg" alt="QuantumPhunks Market" /></span>
       </div>
-      <ol class="feed-list">
-        <!-- the auction running now, once, on top of the Live tab -->
-        @if (feedTab() === 'live') {
-          @if (auction(); as a) {
-            <li class="live-auction">
-              <a routerLink="/auction">
-                <span class="when"><span class="dot" aria-label="Live"></span></span>
-                <span class="thumb" [style.--tile]="tile(a.slug)"><app-phunk-image [sha]="a.sha" /></span>
-                <span class="what">
-                  <b>{{ a.slug ? collectionName(a.slug) : a.name }} #{{ num(a) }}</b>
-                  <small>{{ t('homeLiveAuction') }} · {{ a.bids }} {{ a.bids === 1 ? t('homeBid') : t('homeBids') }} · {{ t('homeEnds') }} {{ left(a.end) }}</small>
-                </span>
-                <span class="hops"></span>
-                <span class="price"><i class="eth" aria-label="ETH"></i>{{ eth(+a.top) }}</span>
-              </a>
-            </li>
-          }
+      <!-- the auction running now, a small copy of the /auction page's panel, on top of the Live tab -->
+      @if (feedTab() === 'live') {
+        @if (auction(); as a) {
+          <a class="mini-auction" routerLink="/auction">
+            <span class="mini-art" [style.--tile]="tile(a.slug)"><app-phunk-image [sha]="a.sha" /></span>
+            <span class="mini-body">
+              <span class="mini-kicker"><span class="live-dot" aria-hidden="true"></span>{{ t('homeLiveAuction') }} · {{ a.slug ? collectionName(a.slug) : a.name }}</span>
+              <b class="mini-num">{{ num(a) }}</b>
+              <span class="mini-stats">
+                <span><small>{{ t('homeBidsLabel') }}</small>{{ a.bids }}</span>
+                <span><small>{{ t('homeCurrentBid') }}</small><span><i class="eth" aria-label="ETH"></i>{{ eth(+a.top) }}</span></span>
+                <span><small>{{ t('homeTimeLeft') }}</small>{{ hms(a.end) }}</span>
+              </span>
+            </span>
+          </a>
         }
+      }
+      <ol class="feed-list">
         @for (e of feed(); track e.key) {
           <li>
             <a [routerLink]="['/details', e.hashId]">
