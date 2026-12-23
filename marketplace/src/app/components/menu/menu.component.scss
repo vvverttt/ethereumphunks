@@ -379,6 +379,37 @@ section {
       }
     }
 
+    // The Auction House: the beam mark and the name in the auction's title colour on its dark box
+    .auction-button {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+
+      padding: 1.1rem 1.5rem .9rem;
+      margin-bottom: 1.5rem;
+
+      font-family: var(--secondary-font-stack);
+      font-size: 1.4rem;
+      text-transform: uppercase;
+      text-decoration: none;
+      color: rgba(var(--m-auc-title), 1);
+      background: rgba(var(--m-auc-bg), 1);
+      border-left: .4rem solid rgba(var(--m-auc-title), 1);
+      box-shadow: -.3rem .3rem 0 0 rgba(var(--m-shadow), 1);
+      cursor: pointer;
+
+      .auc-label { display: flex; align-items: center; gap: 1rem; line-height: 1; }
+      .auc-logo { display: block; width: 2.4rem; height: 2.4rem; image-rendering: pixelated; }
+
+      .arrow svg {
+        width: 1rem;
+        height: 2rem;
+        path { fill: rgba(var(--m-auc-title), 1); }
+      }
+
+      &:active { transform: translate(0, 1px); }
+    }
+
     .shell-button {
       display: flex;
       align-items: center;

@@ -14,6 +14,17 @@
   }
 
   <div class="menu-items">
+    @if ((config$ | async)?.showAuction !== false) {
+      <!-- The Auction House first: its beam mark and name, the way into /auction (the live card itself
+           is on the home page now) -->
+      <a class="auction-button" routerLink="/auction" (click)="goToAuction()">
+        <span class="auc-label"><img class="auc-logo" src="assets/images/beam.png" alt="" width="24" height="24" />{{ t('auctionHouse') }}</span>
+        <div class="arrow">
+          <ng-template [ngTemplateOutlet]="arrowIcon" />
+        </div>
+      </a>
+    }
+
     <div
       (click)="navigateMenu('leaderboard')"
       class="leaderboard-button">
@@ -92,13 +103,6 @@
       <span class="arrow"><ng-template [ngTemplateOutlet]="arrowIcon" /></span>
     </a>
 
-
-    @if ((config$ | async)?.showAuction !== false) {
-      <!-- Live auction card; mounted only while the menu is open, so it loads only then. -->
-      @if (menuOpen$ | async) {
-        <app-menu-auction [title]="t('auctionHouse')" (navigate)="goToAuction()" />
-      }
-    }
 
     <!-- Language and font now live in the footer, like cryptopunks.app's ETH / USD toggle. -->
 
