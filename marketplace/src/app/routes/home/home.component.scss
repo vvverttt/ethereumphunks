@@ -300,7 +300,8 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
     &:hover { opacity: .9; }
     &.on { opacity: 1; background: rgb(var(--black)); color: rgb(var(--white)); }
     .dot { display: none; }
-    &.on .dot { display: inline-block; }
+    // the Live tab's mark: a steady red dot, no blinking
+    &.on .dot { display: inline-block; background: #ff283c; animation: none; }
   }
 
   // the market's mark in the panel's dark ink. The svg (184 wide) carries a divider line at
