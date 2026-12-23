@@ -585,7 +585,8 @@ export class AuctionPageComponent implements OnInit, OnDestroy {
       if (AUCTIONS_LIVE) {
         ({ auction: auctionData, poolSize: poolSizeRaw, reservePrice: globalReserve, minBidIncrement: minBidInc } = await this.auctionSvc.getInitialData());
       } else {
-        const fromDb = await this.auctionSvc.getCurrentAuctionFromDB();
+        // the open auction, else the last one (settled): never a blank page while the house is idle
+        const fromDb = (await this.auctionSvc.getCurrentAuctionFromDB()) ?? (await this.auctionSvc.getCurrentAuctionFromDB(true));
         if (!fromDb) return;
         auctionData = fromDb;
       }
@@ -650,8 +651,10 @@ export class AuctionPageComponent implements OnInit, OnDestroy {
       // Always use RPC as source of truth — DB can have stale amount/bidder
       let updated: AuctionData | null = null;
       try { updated = await this.auctionSvc.getAuction(); } catch {}
-      if (!updated) updated = await this.auctionSvc.getCurrentAuctionFromDB();
+      if (!updated) updated = (await this.auctionSvc.getCurrentAuctionFromDB()) ?? (await this.auctionSvc.getCurrentAuctionFromDB(true));
       if (!updated) return;
+      // a chain read of an idle house is all zeros: keep the last auction on screen instead
+      if (!AUCTIONS_LIVE && (!updated.hashId || /^0x0+$/.test(updated.hashId)) && this.auction()?.hashId) return;
       const prev = this.auction();
       this.auction.set(updated);
       if (updated.startTime > 0) {

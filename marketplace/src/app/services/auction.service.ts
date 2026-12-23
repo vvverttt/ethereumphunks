@@ -643,13 +643,16 @@ export class AuctionService {
     }
   }
 
-  async getCurrentAuctionFromDB(): Promise<AuctionData | null> {
+  /** the open auction, or with includeSettled the newest one even once settled (the idle page shows
+   *  the last auction rather than nothing) */
+  async getCurrentAuctionFromDB(includeSettled = false): Promise<AuctionData | null> {
     try {
-      const { data } = await supabase
+      let q = supabase
         .from('auctions' + suffix)
         .select('auctionId, hashId, amount, bidder, startTime, endTime, settled')
-        .eq('settled', false)
-        .eq('contractAddress', this.address.toLowerCase())
+        .eq('contractAddress', this.address.toLowerCase());
+      if (!includeSettled) q = q.eq('settled', false);
+      const { data } = await q
         .order('auctionId', { ascending: false })
         .limit(1);
       if (!data?.length) return null;
