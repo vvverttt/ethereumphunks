@@ -332,7 +332,7 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
   border-bottom: 1px solid rgba(var(--black), .2);
   color: inherit;
 
-  .mini-art { flex: 0 0 auto; width: 9.6rem; height: 9.6rem; background: var(--tile); }
+  .mini-art { flex: 0 0 auto; align-self: flex-start; width: 9.6rem; height: 9.6rem; background: var(--tile); }
   .mini-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .4rem; }
   .mini-kicker {
     display: flex; align-items: center; gap: .6rem;
@@ -340,14 +340,43 @@ app-phunk-image { display: block; width: 100%; height: 100%; }
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .live-dot { flex: 0 0 auto; width: .8rem; height: .8rem; background: #ff283c; }
-  .mini-num { font-family: var(--pixel); font-size: 3.8rem; line-height: 1; font-weight: 400; }
+  .mini-num { font-family: var(--pixel); font-size: 3.8rem; line-height: 1; color: inherit; &:hover { text-decoration: underline; } }
   .mini-stats {
     display: flex; gap: 1.6rem;
     font-family: var(--pixel); font-size: 1.3rem; white-space: nowrap;
     > span { display: flex; flex-direction: column; gap: .2rem; }
     small { font-size: .95rem; text-transform: uppercase; opacity: .6; }
   }
-  &:hover .mini-num { text-decoration: underline; }
+  // the bid box: an input and a button in the panel's ink, the button in the site pink
+  .mini-bid {
+    display: flex;
+    gap: .4rem;
+    margin-top: .6rem;
+    .mini-input {
+      flex: 1 1 auto; min-width: 0;
+      display: flex; align-items: center; gap: .4rem;
+      padding: 0 .8rem;
+      height: 3.4rem;
+      border: 1px solid rgba(var(--black), .35);
+      background: rgba(var(--white), .25);
+    }
+    input {
+      flex: 1 1 auto; min-width: 0; width: 100%;
+      border: 0; outline: 0; background: transparent;
+      font-family: var(--pixel); font-size: 1.3rem; color: rgb(var(--black));
+      &::placeholder { color: rgba(var(--black), .5); }
+      -moz-appearance: textfield;
+      &::-webkit-outer-spin-button, &::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    }
+    button {
+      flex: 0 0 auto;
+      height: 3.4rem; padding: 0 1.4rem;
+      font-family: var(--pixel); font-size: 1.3rem; text-transform: uppercase;
+      color: rgb(var(--white)); background: rgb(var(--button-color));
+      &:disabled { opacity: .5; }
+    }
+  }
+  .mini-msg { font-size: 1.1rem; opacity: .8; overflow-wrap: anywhere; &.err { color: #b00020; opacity: 1; } }
 }
 
 .feed-list {

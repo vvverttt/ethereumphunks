@@ -118,18 +118,27 @@
       </div>
       <!-- the auction running now, a small copy of the /auction page's panel, on top of the Live tab -->
       @if (auction(); as a) {
-          <a class="mini-auction" routerLink="/auction">
-            <span class="mini-art" [style.--tile]="tile(a.slug)"><app-phunk-image [sha]="a.sha" /></span>
+          <div class="mini-auction">
+            <a class="mini-art" routerLink="/auction" [style.--tile]="tile(a.slug)" [attr.aria-label]="t('homeLiveAuction')"><app-phunk-image [sha]="a.sha" /></a>
             <span class="mini-body">
               <span class="mini-kicker"><span class="live-dot" aria-hidden="true"></span>{{ t('homeLiveAuction') }} · {{ a.slug ? collectionName(a.slug) : a.name }}</span>
-              <b class="mini-num">{{ num(a) }}</b>
+              <a class="mini-num" routerLink="/auction">{{ num(a) }}</a>
               <span class="mini-stats">
                 <span><small>{{ t('homeBidsLabel') }}</small>{{ a.bids }}</span>
                 <span><small>{{ t('homeCurrentBid') }}</small><span><i class="eth" aria-label="ETH"></i>{{ eth(+a.top) }}</span></span>
                 <span><small>{{ t('homeTimeLeft') }}</small>{{ hms(a.end) }}</span>
               </span>
+              <!-- bid right here: the same createBid call as the /auction page, on the piece the contract has live -->
+              <form class="mini-bid" (submit)="$event.preventDefault(); placeBid(bidInput.value)">
+                <span class="mini-input"><i class="eth" aria-hidden="true"></i>
+                  <input #bidInput type="number" inputmode="decimal" step="any" min="0" [placeholder]="minBid() ? '≥ ' + minBid() : t('homeYourBid')"
+                    (focus)="loadMinBid()" [disabled]="bidState() === 'wallet' || bidState() === 'pending'" [attr.aria-label]="t('homeYourBid')" />
+                </span>
+                <button type="submit" [disabled]="bidState() === 'wallet' || bidState() === 'pending'">{{ t('homeBid') }}</button>
+              </form>
+              @if (bidMsg()) { <small class="mini-msg" [class.err]="bidState() === 'error'">{{ bidMsg() }}</small> }
             </span>
-          </a>
+          </div>
       }
       <ol class="feed-list">
         @for (e of feed(); track e.key) {

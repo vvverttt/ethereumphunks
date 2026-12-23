@@ -3,12 +3,14 @@ import { DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Store } from '@ngrx/store';
-import { formatEther } from 'viem';
+import { formatEther, parseEther } from 'viem';
+import { firstValueFrom } from 'rxjs';
 
 import { GlobalState } from '@/models/global-state';
 import { Collection } from '@/models/data.state';
 import { DataService } from '@/services/data.service';
 import { Auction721Service } from '@/services/auction721.service';
+import { Web3Service } from '@/services/web3.service';
 import { PhunkPreferencesService } from '@/services/phunk-preferences.service';
 import { ThemeService } from '@/services/theme.service';
 import { supabase } from '@/services/supabase';
@@ -66,6 +68,12 @@ const EN: Record<string, string> = {
   homeSales: 'sales',
   homeSale: 'sale',
   homeLive: 'Live',
+  homeYourBid: 'Your bid',
+  homeBidWallet: 'Confirm in your wallet…',
+  homeBidPending: 'Bid sent, waiting for the block…',
+  homeBidDone: 'Bid placed. You are the top bidder.',
+  homeBidTooLow: 'The lowest bid now is {min} ETH',
+  homeBidMoved: 'The auction just moved on: open it to bid',
   homePhleecaBank: 'Phleeca Bank',
   homeLiveAuction: 'Live auction',
   homeBidsLabel: 'Bids',
@@ -110,6 +118,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   private readonly store = inject<Store<GlobalState>>(Store);
   private readonly dataSvc = inject(DataService);
   private readonly a721 = inject(Auction721Service);
+  private readonly web3Svc = inject(Web3Service);
   private readonly prefs = inject(PhunkPreferencesService);
   private readonly themeSvc = inject(ThemeService);
   private readonly injector = inject(Injector);
@@ -334,6 +343,50 @@ export class HomeComponent implements OnInit, OnDestroy {
   }
 
   private liveKey = '';
+
+  // ------------------------------------------------------------------ bidding from the home page
+  // The same calls as the /auction page: Auction721Service.live() for the piece and the lowest
+  // allowed bid, createBid(collection, tokenId, value) to bid, then wait for the receipt.
+
+  /** the lowest bid the contract takes right now (ETH), read once the bid box is used */
+  minBid = signal('');
+  bidState = signal<'' | 'wallet' | 'pending' | 'done' | 'error'>('');
+  bidMsg = signal('');
+
+  async loadMinBid() {
+    if (this.minBid()) return;
+    try { this.minBid.set(formatEther((await this.a721.live()).minNextBid)); } catch { /* shown on submit instead */ }
+  }
+
+  async placeBid(raw: string) {
+    const a = this.auction();
+    if (!a || this.bidState() === 'wallet' || this.bidState() === 'pending') return;
+    if (!(await firstValueFrom(this.store.select(appStateSelectors.selectConnected)))) { this.web3Svc.connect(); return; }
+    this.bidMsg.set('');
+    try {
+      const l = await this.a721.live();
+      this.minBid.set(formatEther(l.minNextBid));
+      // the card shows the indexer's view; bid only if the contract still has this piece up
+      if (l.settled || l.tokenId !== a.tokenId || Date.now() / 1000 >= l.endTime) {
+        this.bidState.set('error'); this.bidMsg.set(this.t('homeBidMoved')); return;
+      }
+      const value = String(raw || '').trim();
+      if (!value || !(Number(value) > 0) || parseEther(value) < l.minNextBid) {
+        this.bidState.set('error'); this.bidMsg.set(this.t('homeBidTooLow', { min: this.minBid() })); return;
+      }
+      this.bidState.set('wallet'); this.bidMsg.set(this.t('homeBidWallet'));
+      const hash = await this.a721.createBid(l.collection, l.tokenId, value);
+      this.bidState.set('pending'); this.bidMsg.set(this.t('homeBidPending'));
+      await (this.web3Svc.l1DedicatedClient as any).waitForTransactionReceipt({ hash });
+      this.bidState.set('done'); this.bidMsg.set(this.t('homeBidDone'));
+      this.minBid.set('');
+      await this.readAuction();
+      void this.refreshFeed();
+    } catch (e: any) {
+      this.bidState.set('error');
+      this.bidMsg.set(e?.shortMessage || e?.message || String(e));
+    }
+  }
 
   private async readAuction() {
     try {
